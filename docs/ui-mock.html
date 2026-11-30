@@ -1,0 +1,619 @@
+<title>Bruce Deck</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* Phone-framed cyberpunk companion app. Two in-app themes (neon default, phosphor)
+   toggled in Settings; theme-independent red = offensive/armed. Central Targets
+   inventory feeds a reusable target picker. Parallel attacks constrained by a
+   radio-role compatibility matrix. SD file manager + curated Results screens. */
+:root{color-scheme:dark;
+  --bg:#0A0A0F;--fill:#0e0f16;--panel:rgba(0,240,255,.035);
+  --primary:#00F0FF;--accent:#FF2A6D;--warn:#FCEE09;
+  --fg:#C9D2D9;--dim:#6d828d;--line:rgba(0,240,255,.38);--glow:rgba(0,240,255,.28);
+  --armed:#FF003C;--armed-glow:rgba(255,0,60,.45);}
+:root[data-theme="phosphor"]{
+  --bg:#050A05;--fill:#071007;--panel:rgba(57,255,20,.04);
+  --primary:#39FF14;--accent:#FFB000;--warn:#FFB000;
+  --fg:#9DE39D;--dim:#578557;--line:rgba(57,255,20,.32);--glow:rgba(57,255,20,.26);
+  --armed:#FF003C;--armed-glow:rgba(255,0,60,.45);}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#060609;color:var(--fg);font-family:"JetBrains Mono",ui-monospace,Menlo,monospace;
+  background-image:radial-gradient(900px 500px at 50% -10%,#12121c 0%,#060609 60%);
+  display:flex;align-items:center;justify-content:center;
+  padding:24px max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.display{font-family:"Orbitron",sans-serif}
+.device{width:390px;max-width:100%;height:min(844px,94vh);background:var(--bg);position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,.08);border-radius:34px;box-shadow:0 0 0 2px #000,0 30px 80px rgba(0,0,0,.6);display:flex;flex-direction:column}
+.device::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:40;opacity:.5;
+  background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px);mix-blend-mode:overlay}
+.notch{position:absolute;top:0;left:50%;transform:translateX(-50%);width:130px;height:22px;background:#000;border-radius:0 0 14px 14px;z-index:30}
+.statusbar{display:flex;justify-content:space-between;align-items:center;padding:9px 20px 4px;font-size:11px;color:var(--dim);letter-spacing:.5px;flex:0 0 auto}
+.statusbar b{color:var(--primary)}
+.app{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;padding:6px 16px 90px;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+.app::-webkit-scrollbar{width:4px}
+.app::-webkit-scrollbar-thumb{background:var(--line)}
+.scr{display:none;animation:fade .18s ease}
+.scr.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.hd{display:flex;align-items:center;justify-content:space-between;margin:6px 0 14px;gap:10px}
+.hd h1{font-size:15px;letter-spacing:2px;margin:0;color:var(--primary);text-transform:uppercase;text-shadow:0 0 12px var(--glow)}
+.hd .sub{font-size:10px;color:var(--dim);letter-spacing:1px}
+.back{background:none;border:0;color:var(--accent);font:inherit;font-size:12px;cursor:pointer;letter-spacing:1px;padding:4px 0;white-space:nowrap}
+.panel{position:relative;background:var(--line);clip-path:polygon(12px 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%,0 12px);margin-bottom:12px}
+.panel>.in{position:relative;background:linear-gradient(180deg,var(--fill),var(--bg));clip-path:inherit;margin:1px;padding:14px}
+.panel.glow{box-shadow:0 0 18px -2px var(--glow)}
+.corner{position:relative}
+.corner::before,.corner::after{content:"";position:absolute;width:9px;height:9px;border:1px solid var(--primary);opacity:.8}
+.corner::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.corner::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.lbl{font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase}
+.val{font-size:13px;color:var(--fg)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 0}
+.mono{font-variant-numeric:tabular-nums}
+.chips{display:flex;gap:8px;align-items:center;font-size:10px;letter-spacing:1px}
+.chip{padding:3px 8px;border:1px solid var(--line);color:var(--dim);text-transform:uppercase}
+.chip.on{color:var(--primary);border-color:var(--primary);box-shadow:0 0 10px -3px var(--glow)}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--primary);box-shadow:0 0 8px var(--primary);margin-right:5px;vertical-align:middle}
+.status-big{font-size:28px;letter-spacing:4px;margin:6px 0 2px;text-transform:uppercase}
+.idle{color:var(--primary);text-shadow:0 0 16px var(--glow)}
+.armed{color:var(--armed);text-shadow:0 0 18px var(--armed-glow);animation:pulse 1s steps(2) infinite}
+@keyframes pulse{50%{opacity:.55}}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tile{position:relative;cursor:pointer;background:var(--line);clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.tile .in{margin:1px;background:linear-gradient(180deg,var(--fill),var(--bg));clip-path:inherit;padding:14px 12px;min-height:66px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .k{font-size:9px;color:var(--dim);letter-spacing:1px}
+.tile .t{font-size:13px;letter-spacing:1px;color:var(--fg)}
+.tile:active{box-shadow:0 0 16px -4px var(--glow)}
+.tile .ico{font-size:16px;color:var(--primary)}
+.tile.run{background:var(--armed)}
+.tile.run .in{box-shadow:inset 0 0 14px -4px var(--armed-glow)}
+.tile.run .st{color:var(--armed);font-size:9px;letter-spacing:1px}
+.tile.blk{opacity:.42}
+.tile.blk .st{color:var(--dim);font-size:8px;letter-spacing:.5px;line-height:1.3}
+.item{display:flex;align-items:center;gap:10px;padding:11px 12px;border:1px solid transparent;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer}
+.item:active{border-color:var(--line);background:var(--panel)}
+.item .name{flex:1 1 auto;min-width:0}
+.item .name .s{font-size:13px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.item .name .m{font-size:10px;color:var(--dim);letter-spacing:.5px}
+.bars{display:inline-flex;gap:2px;align-items:flex-end;height:14px}
+.bars i{width:3px;background:var(--dim)}
+.bars i.a{background:var(--primary);box-shadow:0 0 6px -1px var(--glow)}
+.lock{color:var(--dim);font-size:11px}
+label.f{display:block;margin:10px 0 4px;font-size:10px;letter-spacing:1px;color:var(--dim);text-transform:uppercase}
+input.t,select.t,textarea.t{width:100%;background:#000;border:1px solid var(--line);color:var(--fg);font:inherit;font-size:13px;padding:10px;outline:none;caret-color:var(--primary)}
+input.t:focus,select.t:focus,textarea.t:focus{border-color:var(--primary);box-shadow:0 0 0 1px var(--primary)}
+.seg{display:inline-flex;border:1px solid var(--line);flex-wrap:wrap}
+.seg button{background:none;border:0;color:var(--dim);font:inherit;font-size:11px;letter-spacing:1px;padding:7px 12px;cursor:pointer;text-transform:uppercase}
+.seg button.on{background:var(--primary);color:#000}
+.btn{display:block;width:100%;text-align:center;background:none;border:1px solid var(--primary);color:var(--primary);font:inherit;font-size:13px;letter-spacing:3px;padding:13px;cursor:pointer;text-transform:uppercase;margin-top:12px;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}
+.btn:active{background:var(--primary);color:#000}
+.btn:disabled{cursor:not-allowed}
+.btn.accent{border-color:var(--accent);color:var(--accent)}
+.btn.arm{border-color:var(--armed);color:var(--armed);box-shadow:0 0 20px -5px var(--armed-glow)}
+.btn.arm:active{background:var(--armed);color:#000}
+.btn.sm{font-size:11px;padding:9px;letter-spacing:2px;margin-top:0}
+.btn.ghost{border-color:var(--line);color:var(--dim)}
+.warn{display:flex;align-items:center;gap:8px;border:1px solid var(--armed);color:var(--armed);font-size:10px;letter-spacing:1px;padding:8px 10px;margin-bottom:12px;text-transform:uppercase;background:rgba(255,0,60,.06)}
+.tg{position:relative;width:46px;height:22px;border:1px solid var(--line);background:#000;cursor:pointer;flex:0 0 auto;clip-path:polygon(5px 0,100% 0,100% 100%,0 100%,0 5px)}
+.tg i{position:absolute;top:2px;left:2px;width:18px;height:16px;background:var(--dim);transition:.15s}
+.tg.on{border-color:var(--primary)}
+.tg.on i{left:24px;background:var(--primary);box-shadow:0 0 10px var(--primary)}
+.counter{font-size:22px;letter-spacing:2px;color:var(--armed);text-shadow:0 0 14px var(--armed-glow)}
+.tabbar{flex:0 0 auto;display:flex;border-top:1px solid var(--line);background:linear-gradient(0deg,#000,var(--bg));position:absolute;bottom:0;left:0;right:0;z-index:20;padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabbar button{flex:1;background:none;border:0;color:var(--dim);font:inherit;font-size:9px;letter-spacing:1px;padding:10px 2px 12px;cursor:pointer;text-transform:uppercase;display:flex;flex-direction:column;align-items:center;gap:4px;position:relative}
+.tabbar button .g{font-size:16px;line-height:1}
+.tabbar button.on{color:var(--primary);text-shadow:0 0 10px var(--glow)}
+.tabbar .nbadge{position:absolute;top:4px;right:calc(50% - 22px);background:var(--armed);color:#000;font-size:8px;padding:0 4px;border-radius:7px;line-height:13px}
+.overlay{position:absolute;inset:0;z-index:50;background:rgba(3,3,6,.92);display:flex;flex-direction:column;justify-content:center;padding:30px}
+.hidden{display:none!important}
+small.note{display:block;color:var(--dim);font-size:10px;line-height:1.6;letter-spacing:.3px;margin-top:6px}
+.badge{font-size:8px;letter-spacing:1px;border:1px solid var(--accent);color:var(--accent);padding:2px 5px;text-transform:uppercase}
+.badge.src{border-color:var(--dim);color:var(--dim)}
+.sectitle{font-size:10px;letter-spacing:2px;color:var(--dim);text-transform:uppercase;margin:16px 0 8px}
+#atk-desc{margin:0 2px 12px}
+#atk-desc p{margin:4px 0 0;font-size:12px;line-height:1.55;color:var(--fg);letter-spacing:.2px}
+/* tray */
+.tray{border:1px dashed var(--armed);padding:8px 10px;margin-bottom:12px;background:rgba(255,0,60,.05)}
+.trow{display:flex;align-items:center;gap:10px;justify-content:space-between;padding:5px 0;border-bottom:1px solid rgba(255,255,255,.05);font-size:11px}
+.trow:last-child{border-bottom:0}
+.trow .tn{flex:1;min-width:0;color:var(--armed);letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow .tc{color:var(--fg);font-size:10px}
+/* host card */
+.hostcard{position:relative;background:var(--line);margin-bottom:10px;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.hostcard .in{margin:1px;background:linear-gradient(180deg,var(--fill),var(--bg));clip-path:inherit;padding:12px}
+.hostcard .ip{font-size:16px;color:var(--primary);letter-spacing:1px;text-shadow:0 0 10px var(--glow)}
+.role{font-size:9px;letter-spacing:1px;border:1px solid var(--primary);color:var(--primary);padding:2px 6px;text-transform:uppercase;white-space:nowrap}
+.hostcard .info{margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07);display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:11px;align-items:center}
+.hostcard .info .k{color:var(--dim);letter-spacing:1px;text-transform:uppercase}
+.hostcard .info .v{color:var(--fg);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ports{display:flex;flex-wrap:wrap;gap:4px}
+.port{font-size:10px;border:1px solid var(--line);color:var(--fg);padding:1px 5px}
+.port.risk{border-color:var(--armed);color:var(--armed);text-shadow:0 0 8px var(--armed-glow)}
+.hact{display:flex;gap:6px;margin-top:9px}
+.hact button{flex:1;background:none;border:1px solid var(--armed);color:var(--armed);font:inherit;font-size:10px;letter-spacing:1px;padding:7px;cursor:pointer;text-transform:uppercase}
+.hact button.safe{border-color:var(--primary);color:var(--primary)}
+.hsum{display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer}
+.hsum .ipb{min-width:0}
+.hsum .ipb .h{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hchev{color:var(--accent);transition:transform .15s;flex:0 0 auto}
+.hostcard.open .hchev{transform:rotate(180deg)}
+.hdetail{margin-top:9px;padding-top:9px;border-top:1px solid rgba(255,255,255,.07)}
+/* live views */
+.liverow{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:var(--fg);padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.05);letter-spacing:.4px;gap:8px}
+.liverow .tag{color:var(--armed);font-size:10px;white-space:nowrap}
+.liverow .tag.ok{color:var(--primary)}
+.steps{display:flex;gap:6px;justify-content:center;margin:10px 0}
+.steps b{width:40px;height:9px;background:var(--dim)}
+.steps b.on{background:var(--armed);box-shadow:0 0 8px var(--armed-glow)}
+.gauge{height:12px;background:#000;border:1px solid var(--line);margin-top:10px;position:relative;overflow:hidden}
+.gauge i{position:absolute;left:0;top:0;bottom:0;background:var(--armed);box-shadow:0 0 10px var(--armed-glow);transition:width .3s}
+.cutbtn{border:1px solid var(--armed);color:var(--armed);background:none;font:inherit;font-size:10px;letter-spacing:1px;padding:5px 10px;cursor:pointer;text-transform:uppercase}
+.cutbtn.on{background:var(--armed);color:#000}
+/* target field + picker */
+.tfield{display:flex;justify-content:space-between;align-items:center;gap:10px;border:1px solid var(--line);background:#000;padding:11px 12px;cursor:pointer;margin-bottom:6px}
+.tfield .tv{color:var(--primary);font-size:12px;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+.tfield .tv.empty{color:var(--dim)}
+.tfield .chev{color:var(--accent);flex:0 0 auto}
+.sheet{position:absolute;inset:0;z-index:60;background:rgba(4,4,8,.98);display:flex;flex-direction:column}
+.sheet .shd{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 12px;border-bottom:1px solid var(--line)}
+.sheet .shd h2{margin:0;font-size:13px;letter-spacing:2px;color:var(--primary);text-transform:uppercase}
+.sheet .slist{flex:1;overflow-y:auto;padding:12px 16px}
+.sheet .sfoot{padding:12px 16px;border-top:1px solid var(--line);padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+.pick{display:flex;align-items:center;gap:10px;padding:11px 10px;border:1px solid var(--line);margin-bottom:8px;cursor:pointer;background:linear-gradient(180deg,var(--fill),var(--bg))}
+.pick.sel{border-color:var(--accent);box-shadow:0 0 12px -4px var(--accent)}
+.pick .cb{width:16px;height:16px;border:1px solid var(--dim);flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:11px;color:var(--accent)}
+.pick.sel .cb{border-color:var(--accent)}
+.pick.rad .cb{border-radius:50%}
+.pick .pi{flex:1;min-width:0}
+.pick .pi .a{font-size:12px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick .pi .b{font-size:10px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pick.all{border-style:dashed}
+/* files */
+.crumb{font-size:11px;color:var(--dim);letter-spacing:.5px;margin-bottom:10px;word-break:break-all}
+.crumb b{color:var(--primary)}
+.frow{display:flex;align-items:center;gap:10px;padding:11px 10px;border-bottom:1px solid rgba(255,255,255,.05);cursor:pointer}
+.frow .fi{font-size:15px;color:var(--primary);width:18px;text-align:center}
+.frow .fn{flex:1;min-width:0;font-size:12px;color:var(--fg);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow .fs{font-size:10px;color:var(--dim)}
+.editor{position:absolute;inset:0;z-index:61;background:rgba(3,3,6,.99);display:flex;flex-direction:column}
+.editor .ehd{display:flex;justify-content:space-between;align-items:center;padding:16px;border-bottom:1px solid var(--line)}
+.editor textarea{flex:1;border:0;border-radius:0;resize:none;margin:0;background:#000;color:var(--fg);padding:14px;font-size:12px;line-height:1.6}
+.editor .efoot{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:10px;padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+/* result hub */
+.rcard{position:relative;background:var(--line);margin-bottom:10px;cursor:pointer;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+.rcard .in{margin:1px;background:linear-gradient(180deg,var(--fill),var(--bg));clip-path:inherit;padding:14px;display:flex;align-items:center;gap:12px}
+.rcard .n{flex:1}
+.rcard .big{font-size:22px;color:var(--primary);text-shadow:0 0 10px var(--glow)}
+.rcard .ico{font-size:20px;color:var(--accent)}
+/* toast */
+.toast{position:absolute;left:16px;right:16px;bottom:78px;z-index:70;background:#000;border:1px solid var(--primary);color:var(--primary);font-size:11px;letter-spacing:.5px;padding:10px 12px;box-shadow:0 0 18px -4px var(--glow);transition:.2s;opacity:0;transform:translateY(8px)}
+.toast.show{opacity:1;transform:none}
+a.lnk{color:var(--primary)}
+::selection{background:var(--primary);color:#000}
+input.t::placeholder,textarea.t::placeholder{color:var(--dim)}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+input.t:focus-visible,select.t:focus-visible,textarea.t:focus-visible{outline:none}
+.lock svg{display:block}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}.device::after{opacity:.25}}
+@keyframes shimmer{0%{background-position:-160px 0}100%{background-position:160px 0}}
+.skel{height:12px;border-radius:2px;background:linear-gradient(90deg,var(--fill),var(--line),var(--fill));background-size:160px 100%;animation:shimmer 1.1s linear infinite;opacity:.5}
+.skelrow{display:flex;flex-direction:column;gap:7px;padding:11px 12px;border-bottom:1px solid rgba(255,255,255,.05)}
+.linkbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:rgba(255,0,60,.1);border:1px solid var(--armed);color:var(--armed);font-size:11px;letter-spacing:.5px;padding:9px 12px;margin:0 0 10px}
+.linkbar button{background:var(--armed);border:0;color:#000;font:inherit;font-size:10px;letter-spacing:1px;padding:6px 11px;cursor:pointer;text-transform:uppercase}
+.errstate{color:var(--armed);text-shadow:0 0 16px var(--armed-glow)}
+.err{color:var(--armed)}
+.meter{height:8px;background:#000;border:1px solid var(--line);position:relative;overflow:hidden;margin:2px 0 10px}
+.meter i{position:absolute;left:0;top:0;bottom:0;background:var(--primary);transition:width .3s}
+.meter i.full{background:var(--armed);box-shadow:0 0 10px var(--armed-glow)}
+.prevbox{border:1px solid var(--line);background:#000;max-height:152px;overflow:auto;padding:3px 8px;margin-top:4px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600&family=Orbitron:wght@600;800&display=swap">
+
+<div class="device">
+  <div class="notch"></div>
+  <div class="statusbar"><span class="mono" id="clock">06:30</span><span>BRUCE·DECK <b id="link-dot">●</b></span></div>
+
+  <div class="app">
+    <div class="linkbar hidden" id="linkbar"><span>⚠ LINK LOST · Bruce disconnected</span><button onclick="reconnect()">RECONNECT</button></div>
+    <!-- HOME -->
+    <section class="scr on" id="home">
+      <div class="hd"><div><h1 class="display">Bruce // Link</h1><div class="sub mono">T-EMBED CC1101</div></div>
+        <div class="chips"><span class="chip on" id="lk-usb">USB</span><span class="chip" id="lk-ble">BLE</span></div></div>
+      <div class="panel glow corner"><div class="in">
+        <div class="row" style="padding:0 0 6px"><span class="lbl">Device Status</span><span class="status-big display idle" id="home-status" style="font-size:18px;margin:0">IDLE</span></div>
+        <div class="row" style="padding-top:8px;border-top:1px solid rgba(255,255,255,.06)">
+          <div><div class="lbl">Station</div><div class="val" id="home-ssid">TESTNET</div></div>
+          <div class="bars"><i style="height:4px" class="a"></i><i style="height:7px" class="a"></i><i style="height:10px" class="a"></i><i style="height:14px" class="a"></i></div></div>
+        <div class="row"><span class="lbl">IPv4</span><span class="val mono" id="home-ip">192.168.50.203</span></div>
+        <div class="row"><span class="lbl">MAC</span><span class="val mono" id="home-mac">24:6F:28:AB:CD:EF</span></div>
+      </div></div>
+      <div class="tray" id="home-tray"></div>
+      <div class="tiles">
+        <div class="tile" onclick="go('targets')"><div class="in"><span class="ico">⊹</span><div><div class="k">INVENTORY</div><div class="t">TARGETS</div></div></div></div>
+        <div class="tile" onclick="go('attacks')"><div class="in"><span class="ico" style="color:var(--armed)">⚡</span><div><div class="k">OFFENSIVE</div><div class="t">ATTACKS</div></div></div></div>
+        <div class="tile" onclick="openFiles()"><div class="in"><span class="ico">⛃</span><div><div class="k">SD CARD</div><div class="t">FILES</div></div></div></div>
+        <div class="tile" onclick="go('ap')"><div class="in"><span class="ico">⎔</span><div><div class="k">BROADCAST</div><div class="t">AP MODE</div></div></div></div>
+        <div class="tile" onclick="go('mac')"><div class="in"><span class="ico">#</span><div><div class="k">IDENTITY</div><div class="t">MAC TOOLS</div></div></div></div>
+        <div class="tile" onclick="go('saved')"><div class="in"><span class="ico">✶</span><div><div class="k">STORED</div><div class="t">SAVED NETS</div></div></div></div>
+      </div>
+    </section>
+
+    <!-- TARGETS -->
+    <section class="scr" id="targets">
+      <div class="hd"><div><h1 class="display">Targets</h1><div class="sub mono">SHARED INVENTORY</div></div>
+        <div class="seg"><button id="seg-net" class="on" onclick="segTargets('net')">NETWORKS</button><button id="seg-dev" onclick="segTargets('dev')">DEVICES</button></div></div>
+      <div id="t-net"><div class="row"><span class="sub mono" id="net-count"></span><button class="back" onclick="rescanNets()">⟳ RESCAN</button></div><div id="net-list"></div></div>
+      <div id="t-dev" class="hidden"><div class="row"><span class="sub mono" id="dev-count"></span><button class="back" onclick="scanHosts()">⊹ SCAN HOSTS</button></div>
+        <input class="t" id="dev-search" placeholder="search ip · host · vendor · mac · type" oninput="renderDevs()" style="margin-bottom:10px"><div id="dev-list"></div></div>
+    </section>
+
+    <!-- ATTACKS -->
+    <section class="scr" id="attacks">
+      <div class="hd"><div><h1 class="display">Attacks</h1><div class="sub mono">PARALLEL · RADIO-AWARE</div></div></div>
+      <div class="tray" id="atk-tray"></div>
+      <div class="warn">⚠ OFFENSIVE // AUTHORIZED NETWORKS ONLY</div>
+      <div class="tiles" id="atk-tiles"></div>
+    </section>
+
+    <!-- ATTACK CONTROL -->
+    <section class="scr" id="attackctl">
+      <div class="hd"><div><h1 class="display" id="atk-title">Beacon Spam</h1><div class="sub mono" id="atk-sub">beacon_spam</div></div>
+        <button class="back" onclick="go('attacks')">‹ BACK</button></div>
+      <div class="warn" id="atk-warn">⚠ USE ONLY ON NETWORKS YOU OWN</div>
+      <div id="atk-desc"><span class="lbl">What it does</span><p id="atk-desc-t"></p></div>
+      <div class="panel"><div class="in" id="atk-form"></div></div>
+      <div class="panel corner"><div class="in" style="text-align:center">
+        <div class="lbl">Runner State</div>
+        <div class="status-big display idle" id="atk-state">IDLE</div>
+        <div class="counter mono hidden" id="atk-counter">—</div></div></div>
+      <div id="atk-live"></div>
+      <div id="atk-reason" class="lbl" style="text-align:center;color:var(--dim);margin-top:6px"></div>
+      <button class="btn arm" id="atk-btn" onclick="toggleAtk()">▶ ARM</button>
+    </section>
+
+    <!-- RESULTS HUB -->
+    <section class="scr" id="results">
+      <div class="hd"><div><h1 class="display">Results</h1><div class="sub mono" id="res-live">CAPTURED EVIDENCE</div></div></div>
+      <div class="rcard" onclick="go('r-creds')"><div class="in"><span class="ico">⌸</span><div class="n"><div class="lbl">Credentials</div><div class="val">evil portal · karma</div></div><span class="big mono" id="c-creds">0</span></div></div>
+      <div class="rcard" onclick="go('r-hs')"><div class="in"><span class="ico">⇄</span><div class="n"><div class="lbl">Handshakes</div><div class="val">sniffer · handshake</div></div><span class="big mono" id="c-hs">0</span></div></div>
+      <div class="rcard" onclick="go('r-hosts')"><div class="in"><span class="ico">⊹</span><div class="n"><div class="lbl">Hosts</div><div class="val">last ARP sweep</div></div><span class="big mono" id="c-hosts">0</span></div></div>
+      <div class="rcard" onclick="go('r-activity')"><div class="in"><span class="ico">≋</span><div class="n"><div class="lbl">Activity log</div><div class="val">all attacks · timeline</div></div><span class="big mono" id="c-act">0</span></div></div>
+    </section>
+    <section class="scr" id="r-creds">
+      <div class="hd"><div><h1 class="display">Credentials</h1><div class="sub mono">HARVESTED</div></div><button class="back" onclick="go('results')">‹ RESULTS</button></div>
+      <div id="creds-list"></div>
+      <button class="btn sm" onclick="openFiles('/BruceEvilCreds')">⇧ EXPORT CSV → /BruceEvilCreds</button>
+      <button class="btn sm ghost" onclick="if(confirm('Clear all captured credentials? This cannot be undone.')){CREDS=[];renderAll();toast('Credentials cleared')}">CLEAR</button>
+    </section>
+    <section class="scr" id="r-hs">
+      <div class="hd"><div><h1 class="display">Handshakes</h1><div class="sub mono">EAPOL CAPTURES</div></div><button class="back" onclick="go('results')">‹ RESULTS</button></div>
+      <div id="hs-list"></div>
+      <button class="btn sm" onclick="openFiles('/BrucePCAP')">⇧ OPEN /BrucePCAP</button>
+    </section>
+    <section class="scr" id="r-hosts">
+      <div class="hd"><div><h1 class="display">Hosts</h1><div class="sub mono">ARP SWEEP SNAPSHOT</div></div><button class="back" onclick="go('results')">‹ RESULTS</button></div>
+      <div id="hosts-snap"></div>
+    </section>
+    <section class="scr" id="r-activity">
+      <div class="hd"><div><h1 class="display">Activity</h1><div class="sub mono">SESSION TIMELINE</div></div><button class="back" onclick="go('results')">‹ RESULTS</button></div>
+      <div class="panel"><div class="in" id="act-list" style="padding:4px 6px"></div></div>
+    </section>
+
+    <!-- FILES -->
+    <section class="scr" id="files">
+      <div class="hd"><div><h1 class="display">SD Files</h1><div class="sub mono" id="files-sub">BROWSE · EDIT · UPLOAD</div></div><button class="back" onclick="go('home')">‹ HOME</button></div>
+      <div class="crumb" id="crumb"></div>
+      <div class="row" style="padding:0"><span class="lbl">SD CARD · <span id="sd-used">—</span></span><span class="lbl" id="sd-free"></span></div>
+      <div class="meter"><i id="sd-bar"></i></div>
+      <div class="row" style="padding:0 0 8px"><span class="sub mono" id="files-count"></span><button class="back" onclick="uploadFile()">⇧ UPLOAD</button></div>
+      <div class="panel"><div class="in" style="padding:2px 6px" id="files-list"></div></div>
+    </section>
+
+    <!-- SETTINGS -->
+    <section class="scr" id="settings">
+      <div class="hd"><div><h1 class="display">Settings</h1><div class="sub mono">DECK CONFIG</div></div></div>
+      <div class="panel"><div class="in"><div class="row"><div><div class="val">Theme</div><div class="lbl">neon ·/· phosphor</div></div>
+        <div class="seg"><button id="th-neon" class="on" onclick="setTheme('neon')">NEON</button><button id="th-phos" onclick="setTheme('phosphor')">PHOSPHOR</button></div></div></div></div>
+      <div class="panel"><div class="in"><div class="row"><div><div class="val">Transport</div><div class="lbl">prefer for connection</div></div>
+        <div class="seg"><button class="on">USB</button><button>BLE</button></div></div>
+        <small class="note">Capture features (sniffer, handshake) are reliable only over USB — BLE shares the radio.</small></div></div>
+      <div class="panel"><div class="in"><div class="val">Enable BLE API on device</div>
+        <small class="note">On the Bruce: <b style="color:var(--primary)">Config → Advanced → Toggle BLE API</b>. Off by default.</small></div></div>
+      <div class="sectitle">// Error-state preview · mock</div>
+      <div class="panel"><div class="in">
+        <div class="row"><div><div class="val">Simulate link loss</div><div class="lbl">drops transport · halts attacks</div></div><button class="btn sm" style="margin:0;width:auto;padding:8px 13px" onclick="dropLink()">DROP LINK</button></div>
+        <div class="row" style="border-top:1px solid rgba(255,255,255,.06);padding-top:10px"><div><div class="val">Next ARM fails</div><div class="lbl">device returns ERR on arm</div></div><div class="tg" id="tg-fail" onclick="toggleFail()"><i></i></div></div>
+        <div class="row" style="border-top:1px solid rgba(255,255,255,.06);padding-top:10px"><div><div class="val">SD card full</div><div class="lbl">blocks upload · shows error in Files</div></div><div class="tg" id="tg-sd" onclick="toggleSD()"><i></i></div></div>
+      </div></div>
+      <div class="warn" style="margin-top:12px">⚠ AUTHORIZED SECURITY TESTING ONLY</div>
+      <div class="sectitle">// Bruce Deck · v0.5 · mock</div>
+    </section>
+  </div>
+
+  <div class="overlay" id="entry">
+    <h1 class="display" style="color:var(--primary);letter-spacing:3px;text-shadow:0 0 16px var(--glow)">BRUCE DECK</h1>
+    <div class="sub mono" style="color:var(--dim);margin-bottom:24px">COMPANION // SELECT LINK</div>
+    <div class="panel corner glow"><div class="in">
+      <div class="item" onclick="connect('USB')"><div class="name"><div class="s">▸ USB-OTG</div><div class="m">tethered · all features reliable</div></div><span class="dot"></span></div>
+      <div class="item" onclick="connect('BLE')"><div class="name"><div class="s">▸ BLE (Bruce)</div><div class="m">wireless · capture is lossy</div></div></div></div></div>
+    <small class="note">A mock — no real device is contacted.</small>
+  </div>
+
+  <div class="sheet hidden" id="sheet">
+    <div class="shd"><h2 id="sheet-title">Select</h2><button class="back" onclick="closeSheet()">✕ CLOSE</button></div>
+    <div class="slist" id="sheet-list"></div>
+    <div class="sfoot"><button class="btn sm" onclick="confirmSheet()">CONFIRM</button></div>
+  </div>
+
+  <div class="editor hidden" id="editor">
+    <div class="ehd"><div><div class="lbl">Editing</div><div class="val mono" id="ed-name">file</div></div><button class="back" onclick="el('editor').classList.add('hidden')">✕</button></div>
+    <textarea id="ed-text" spellcheck="false"></textarea>
+    <div class="efoot"><button class="btn sm" style="margin:0;flex:1" onclick="saveFile()">SAVE</button><button class="btn sm ghost" style="margin:0;flex:1" onclick="el('editor').classList.add('hidden')">CANCEL</button></div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <nav class="tabbar">
+    <button data-tab="home" class="on" onclick="go('home')"><span class="g">◉</span>HOME</button>
+    <button data-tab="targets" onclick="go('targets')"><span class="g">⊹</span>TARGETS</button>
+    <button data-tab="attacks" onclick="go('attacks')"><span class="g">⚡</span><span id="tab-atk-badge"></span>ATTACKS</button>
+    <button data-tab="results" onclick="go('results')"><span class="g">▣</span>RESULTS</button>
+    <button data-tab="settings" onclick="go('settings')"><span class="g">⚙</span>SETTINGS</button>
+  </nav>
+</div>
+
+<script>
+const NETS=[
+ {ssid:"TESTNET",rssi:-57,ch:2,bssid:"E8:9C:25:00:00:01",enc:3},
+ {ssid:"CoffeeShop",rssi:-67,ch:6,bssid:"AA:BB:CC:00:00:12",enc:4},
+ {ssid:"Netgear-Guest",rssi:-73,ch:6,bssid:"AA:BB:CC:00:00:11",enc:4},
+ {ssid:"Linksys-2G",rssi:-79,ch:9,bssid:"AA:BB:CC:00:00:13",enc:3},
+ {ssid:"office-5g",rssi:-82,ch:11,bssid:"AA:BB:CC:00:00:14",enc:3},
+ {ssid:"<hidden>",rssi:-88,ch:1,bssid:"DE:AD:BE:EF:00:01",enc:0},
+];
+const DEVICES=[
+ {ip:"192.168.50.1",mac:"E8:9C:25:00:00:01",vendor:"TP-Link",host:"gateway.lan",role:"Router",os:"Linux · RouterOS",ports:[53,80,443],ap:"TESTNET",rssi:-40},
+ {ip:"192.168.50.201",mac:"3C:22:FB:00:00:02",vendor:"Intel",host:"WIN-DESK01",role:"Workstation",os:"Windows 11",ports:[135,139,445,3389],ap:"TESTNET",rssi:-55},
+ {ip:"192.168.50.112",mac:"DC:A6:32:00:00:03",vendor:"Raspberry Pi",host:"pi-hole",role:"Server · SBC",os:"Debian 12",ports:[22,53,80],ap:"TESTNET",rssi:-58},
+ {ip:"192.168.50.90",mac:"68:54:FD:00:00:04",vendor:"Amazon",host:"echo-dot-3",role:"IoT · Speaker",os:"FireOS",ports:[8080,4070],ap:"TESTNET",rssi:-63},
+ {ip:"192.168.50.44",mac:"A4:83:E7:00:00:05",vendor:"Apple",host:"iPhone-01",role:"Phone",os:"iOS 18",ports:[62078],ap:"TESTNET",rssi:-61},
+ {ip:"—",mac:"AA:BB:CC:00:00:06",vendor:"Samsung",host:"—",role:"Phone · client",os:"—",ports:[],ap:"CoffeeShop",rssi:-72},
+];
+let devScanned=false;
+const RISKY={21:1,22:1,23:1,135:1,139:1,445:1,3389:1};
+const PORTN={21:"ftp",22:"ssh",23:"telnet",53:"dns",80:"http",135:"msrpc",139:"netbios",443:"https",445:"smb",3389:"rdp",4070:"spotify",8080:"http-alt",62078:"ios-sync"};
+const FEATURES=[
+ {k:"beacon_spam",t:"Beacon Spam",ble:1,ico:"◫"},{k:"deauth_flood",t:"Deauth Flood",ble:1,ico:"✕"},
+ {k:"deauth_target",t:"Deauth Target",ble:1,ico:"⊗"},{k:"evil_portal",t:"Evil Portal",ble:1,ico:"⌸"},
+ {k:"karma",t:"Karma",ble:1,ico:"❂"},{k:"sniffer",t:"Sniffer",ble:0,ico:"≋"},
+ {k:"handshake",t:"Handshake",ble:0,ico:"⇄"},{k:"netcut",t:"NetCut / ARP",ble:1,ico:"⊘"},
+ {k:"jam_detect",t:"Jam Detect",ble:0,ico:"⚠"},
+];
+// radio roles → parallel compatibility
+const RADIO={evil_portal:'ap',netcut:'sta',beacon_spam:'excl',deauth_flood:'excl',deauth_target:'excl',karma:'excl',sniffer:'excl',handshake:'excl',jam_detect:'excl'};
+// One-line plain-English brief shown on the attack-control screen.
+const DESC={
+ beacon_spam:"Floods the air with fake access-point names, so nearby devices' Wi-Fi lists fill with decoy networks.",
+ deauth_flood:"Blasts deauthentication frames at every access point in range, hopping channels to knock clients off indiscriminately.",
+ deauth_target:"Spoofs deauth frames to kick specific clients off one chosen access point, without touching other networks.",
+ evil_portal:"Clones a chosen network as a rogue access point serving a fake login page, and logs whatever credentials people type.",
+ karma:"Answers the probe requests devices broadcast, impersonating every network they're searching for to lure them to connect.",
+ sniffer:"Passively records raw 802.11 traffic (including EAPOL frames) on a channel to a .pcap file on the SD card. USB recommended.",
+ handshake:"Nudges a client to reconnect, then captures the WPA/WPA2 four-way handshake for offline password cracking. USB recommended.",
+ netcut:"ARP-poisons the hosts you pick so they lose their route to the gateway — a clean kick, or troll them on and off.",
+ jam_detect:"Watches the deauth/disassoc frame rate on a channel and alerts when it spikes — detecting an active jamming or deauth attack nearby.",
+};
+const FT=k=>FEATURES.find(f=>f.k===k)||{t:k};
+const el=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/</g,'&lt;');
+const now=()=>{const d=new Date();return [d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join(':')};
+const barsHTML=r=>{const n=r>-60?4:r>-70?3:r>-80?2:1;let h='';for(let i=0;i<4;i++)h+=`<i style="height:${4+i*3}px" class="${i<n?'a':''}"></i>`;return `<span class="bars">${h}</span>`};
+function toast(m){const t=el('toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2200);}
+
+let RUNNING={}; // feature -> {sent,timer,sel,flag}
+let CREDS=[{ssid:"TESTNET_guest",user:"guest",pwd:"hunter2",source:"evil_portal",t:now()}];
+let HANDSHAKES=[{ssid:"TESTNET",bssid:"E8:9C:25:00:00:01",eapol:"4/4",size:"24 KB",t:now(),source:"handshake"}];
+let ACTIVITY=[{t:now(),feat:"system",msg:"session started"}];
+let lastSweep=null;
+let LINK={on:true},failNext=false,sdUsed=72; // transport + error-state (mock)
+
+function go(id){
+  document.querySelectorAll('.scr').forEach(s=>s.classList.toggle('on',s.id===id));
+  const tab=['home','targets','attacks','results','settings'].includes(id)?id:({attackctl:'attacks','r-creds':'results','r-hs':'results','r-hosts':'results','r-activity':'results',files:'home',ap:'home',mac:'home',saved:'home'}[id]||id);
+  document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===tab));
+  document.querySelector('.app').scrollTop=0;
+}
+function connect(kind){el('entry').classList.add('hidden');el('lk-usb').classList.toggle('on',kind==='USB');el('lk-ble').classList.toggle('on',kind==='BLE');go('home');}
+
+// ===== Targets =====
+function segTargets(s){el('seg-net').classList.toggle('on',s==='net');el('seg-dev').classList.toggle('on',s==='dev');el('t-net').classList.toggle('hidden',s!=='net');el('t-dev').classList.toggle('hidden',s==='net');}
+function renderNets(){el('net-list').innerHTML=NETS.map(n=>`<div class="item"><div class="name"><div class="s">${esc(n.ssid)}</div><div class="m mono">${n.bssid} · CH${n.ch} · ${n.enc?'WPA2':'OPEN'}</div></div>${barsHTML(n.rssi)}<button class="back" onclick="el('home-ssid').textContent='${esc(n.ssid).replace(/'/g,'')}';toast('Connected to ${esc(n.ssid).replace(/'/g,'')}')">CONNECT</button></div>`).join('');el('net-count').textContent=NETS.length+' NETWORKS';}
+function devCard(h,i){const ports=h.ports.length?h.ports.map(p=>`<span class="port ${RISKY[p]?'risk':''}">${p} ${PORTN[p]||''}</span>`).join(''):'<span class="port">none / filtered</span>';
+  return `<div class="hostcard" id="dc-${i}"><div class="in"><div class="hsum" onclick="toggleHost(${i})"><div class="ipb"><div class="ip mono">${h.ip}</div><div class="h mono">${esc(h.host)}</div></div><div style="display:flex;gap:8px;align-items:center"><span class="role">${esc(h.role)}</span><span class="hchev">▾</span></div></div>
+   <div class="hdetail hidden"><div class="info"><span class="k">MAC</span><span class="v mono">${h.mac}</span><span class="k">Vendor</span><span class="v">${esc(h.vendor)}</span><span class="k">AP</span><span class="v">${esc(h.ap)}</span><span class="k">OS</span><span class="v">${esc(h.os)}</span><span class="k">RSSI</span><span class="v mono">${h.rssi} dBm</span><span class="k">Ports</span><span class="v"><span class="ports">${ports}</span></span></div>
+     <div class="hact"><button onclick="event.stopPropagation();quickAtk('deauth_target','${h.mac}')">⊗ DEAUTH</button><button onclick="event.stopPropagation();quickAtk('netcut','${h.mac}')">⊘ ARP CUT</button><button class="safe" onclick="event.stopPropagation();toast('Port scan queued')">⊹ PORTSCAN</button></div></div></div></div>`;}
+function toggleHost(i){const c=el('dc-'+i);if(!c)return;c.classList.toggle('open');c.querySelector('.hdetail').classList.toggle('hidden');}
+function renderDevs(){if(!devScanned){el('dev-list').innerHTML='<div class="panel"><div class="in"><small class="note">No devices yet. Run <b style="color:var(--primary)">SCAN HOSTS</b> (needs the Bruce joined to a network) to map IP → MAC → device info.</small></div></div>';el('dev-count').textContent='0 DEVICES';return;}
+  const q=(el('dev-search')?el('dev-search').value:'').toLowerCase().trim();const list=DEVICES.filter(d=>!q||[d.ip,d.host,d.vendor,d.mac,d.role,d.os].join(' ').toLowerCase().includes(q));
+  el('dev-list').innerHTML=list.length?list.map(devCard).join(''):'<div class="item" style="color:var(--dim)">no match</div>';el('dev-count').textContent=DEVICES.length+' DEVICES';}
+function rescanNets(){el('net-list').innerHTML=skelRows(4);el('net-count').textContent='SCANNING…';setTimeout(renderNets,650);}
+function scanHosts(){if(!LINK.on){toast('Link lost — reconnect first');return;}el('dev-list').innerHTML=skelRows(5);el('dev-count').textContent='ARP SWEEP…';setTimeout(()=>{devScanned=true;lastSweep={subnet:'192.168.50.0/24',n:DEVICES.length,t:now()};renderDevs();renderAll();pushAct('scan_hosts','ARP sweep found '+DEVICES.length+' hosts');},900);}
+function quickAtk(k,mac){const d=DEVICES.find(x=>x.mac===mac);openAtk(k);if(k==='deauth_target'){const ap=NETS.find(n=>n.ssid===d.ap)||NETS[0];SEL.ap={all:false,items:[ap]};SEL.clients={all:false,items:[d]};}if(k==='netcut'){SEL.hosts={all:false,items:[d]};}renderForm();go('attackctl');}
+
+// ===== attacks hub + parallel runner =====
+function canAdd(k){if(!LINK.on)return{ok:false,why:'link lost — reconnect first'};const role=RADIO[k];const run=Object.keys(RUNNING);if(RUNNING[k])return{ok:false,why:'already running'};
+  const roles=run.map(r=>RADIO[r]);
+  if(roles.includes('excl'))return{ok:false,why:'stop '+FT(run.find(r=>RADIO[r]==='excl')).t+' (needs radio alone)'};
+  if(role==='excl'){return run.length?{ok:false,why:'needs the radio alone — stop '+run.map(r=>FT(r).t).join(', ')}:{ok:true};}
+  if(role==='ap'){const ap=run.find(r=>RADIO[r]==='ap');return ap?{ok:false,why:FT(ap).t+' already holds the AP'}:{ok:true};}
+  return{ok:true};}
+function renderTiles(){el('atk-tiles').innerHTML=FEATURES.map(f=>{
+  const run=!!RUNNING[f.k];const ca=run?{ok:true}:canAdd(f.k);const cls=run?'run':(ca.ok?'':'blk');
+  const st=run?'● RUNNING':(ca.ok?'':'✕ '+ca.why);
+  return `<div class="tile ${cls}" onclick="openAtk('${f.k}')"><div class="in"><div style="display:flex;justify-content:space-between;align-items:flex-start"><span class="ico" style="color:${run?'#000':'var(--armed)'}">${f.ico}</span>${f.ble?'':'<span class="badge">USB</span>'}</div><div class="t" style="font-size:12px;${run?'color:#000':''}">${f.t}</div><div class="st">${st}</div></div></div>`;}).join('');}
+function renderTray(){const ks=Object.keys(RUNNING);
+  const html=ks.length?ks.map(k=>`<div class="trow"><span class="tn">${FT(k).ico} ${FT(k).t}</span><span class="tc mono">${RUNNING[k].sent.toLocaleString()} ${SPEC[k].unit}</span><button class="cutbtn on" onclick="stopFeat('${k}')">■</button></div>`).join(''):'<div class="lbl" style="padding:4px 2px">NO ATTACKS RUNNING</div>';
+  el('atk-tray').innerHTML=html;el('home-tray').innerHTML='<div class="lbl" style="margin-bottom:'+(ks.length?'6px':'0')+'">RUNNING</div>'+html;
+  if(!LINK.on){el('home-status').textContent='LINK LOST';el('home-status').className='status-big display errstate';}
+  else{el('home-status').textContent=ks.length?ks.length+' ARMED':'IDLE';el('home-status').className='status-big display '+(ks.length?'armed':'idle');}
+  el('home-status').style.fontSize='18px';
+  el('tab-atk-badge').outerHTML=ks.length?`<span class="nbadge" id="tab-atk-badge">${ks.length}</span>`:`<span id="tab-atk-badge"></span>`;
+  el('res-live').textContent=ks.length?('● '+ks.length+' ATTACKS RUNNING'):'CAPTURED EVIDENCE';}
+
+let CTXSEL=null;const AS=()=>CTXSEL||SEL;
+function selItems(id){return (AS()[id]&&AS()[id].items)||[];}
+function selAll(id){return !!(AS()[id]&&AS()[id].all);}
+
+const SPEC={
+ beacon_spam:{unit:'beacons',targets:[{id:'ssids',label:'SSIDs to broadcast',kind:'networks',mode:'multi',allowAll:false}],
+   params:`<label class="f">Add custom SSID</label><input class="t" value="ClaudeTest"><label class="f">Mode</label><div class="seg"><button class="on">clone+custom</button><button>random</button></div>`,
+   live:s=>(selItems('ssids').length?selItems('ssids'):[{ssid:'ClaudeTest'},{ssid:'Free_WiFi'}]).slice(0,6).map(n=>`<div class="liverow"><span>◫ ${esc(n.ssid)}</span><span class="tag">BEACON</span></div>`).join('')},
+ deauth_flood:{unit:'frames',targets:[],params:`<small class="note">Floods deauth at EVERY AP in range, hopping channels.</small><label class="f">Channel hop</label><div class="seg"><button class="on">auto</button><button>lock</button></div>`,
+   live:s=>NETS.filter(n=>n.enc).slice(0,4).map(n=>`<div class="liverow"><span>✕ ${esc(n.ssid)}</span><span class="tag">CH${n.ch}</span></div>`).join('')},
+ deauth_target:{unit:'frames',targets:[{id:'ap',label:'Target AP',kind:'networks',mode:'single'},{id:'clients',label:'Clients',kind:'devices',mode:'multi',allowAll:true,filterByAp:'ap'}],
+   params:`<label class="f">Channel</label><input class="t" value="auto (from AP)">`,
+   live:s=>{const ap=selItems('ap')[0];const all=selAll('clients');const cl=all?[]:selItems('clients');return `<div class="liverow"><span>⊗ AP ${ap?esc(ap.ssid):'—'}</span><span class="tag ok">CH${ap?ap.ch:'?'}</span></div>`+(all?`<div class="liverow"><span>↳ broadcast → all clients</span><span class="tag">KICK</span></div>`:cl.map(d=>`<div class="liverow"><span>↳ ${d.ip!=='—'?d.ip+' · ':''}${esc(d.vendor)} ${d.mac}</span><span class="tag">KICK</span></div>`).join(''));}},
+ evil_portal:{unit:'visitors',targets:[{id:'ap',label:'AP to clone',kind:'networks',mode:'single'}],
+   params:`<label class="f">Portal template</label><select class="t" id="ep-tpl"><option value="router.html">Generic Router</option><option value="google.html">Google</option><option value="starbucks.html">Starbucks</option><option value="custom.html">Custom HTML (SD)</option></select><button class="btn sm ghost" style="margin-top:8px" onclick="openFile('/evil_portals/'+(el('ep-tpl')?el('ep-tpl').value:'router.html'))">✎ EDIT TEMPLATE</button><div class="row" style="padding-top:8px"><span class="lbl">Deauth real AP (evil twin)</span><div class="tg on"><i></i></div></div>`,
+   live:s=>{const ap=selItems('ap')[0];return `<div class="liverow"><span>⌸ 172.0.0.1 · cloned ${ap?esc(ap.ssid):'AP'}</span><span class="tag ok">SERVING</span></div>`+CREDS.filter(c=>c.source==='evil_portal').slice(0,3).map(c=>`<div class="liverow"><span>↳ ${esc(c.ssid)} / ${esc(c.pwd)}</span><span class="tag">CAPT</span></div>`).join('');}},
+ karma:{unit:'probes',targets:[{id:'pool',label:'SSID pool',kind:'networks',mode:'multi',allowAll:true}],
+   params:`<label class="f">Mode</label><div class="seg"><button>passive</button><button class="on">broadcast</button><button>full</button></div>`,
+   live:s=>`<div class="liverow"><span>❂ answering probes</span><span class="tag">${(selAll('pool')?NETS.length:selItems('pool').length)||5} SSIDs</span></div><div class="liverow"><span>handshakes captured</span><span class="tag">${Math.floor(s/120)}</span></div>`},
+ sniffer:{unit:'packets',usb:1,targets:[{id:'ap',label:'Target AP (or channel only)',kind:'networks',mode:'single',optional:1}],
+   params:`<label class="f">Channel</label><input class="t" value="2"><label class="f">EAPOL / handshakes only</label><div class="seg"><button class="on">yes</button><button>all</button></div>`,
+   live:s=>`<div class="liverow"><span>≋ writing /BrucePCAP/cap_2.pcap</span><span class="tag ok">SD</span></div><div class="liverow"><span>EAPOL frames</span><span class="tag">${Math.floor(s/50)}</span></div>`},
+ handshake:{unit:'bursts',usb:1,targets:[{id:'ap',label:'Target AP',kind:'networks',mode:'single'}],
+   params:`<label class="f">Channel</label><input class="t" value="auto (from AP)">`,
+   live:s=>{const step=Math.min(4,Math.floor(s/25));const ap=selItems('ap')[0];return `<div class="lbl" style="text-align:center">EAPOL 4-WAY · ${ap?esc(ap.ssid):'—'}</div><div class="steps">${[1,2,3,4].map(i=>`<b class="${i<=step?'on':''}"></b>`).join('')}</div><div class="liverow"><span>${step>=4?'✔ handshake captured':'⇄ deauth burst…'}</span><span class="tag ${step>=4?'ok':''}">${step}/4</span></div>`;}},
+ netcut:{unit:'cut',targets:[{id:'hosts',label:'Hosts to cut',kind:'devices',mode:'multi',allowAll:true,lanOnly:1}],
+   params:`<label class="f">Troll timing (s on/off)</label><input class="t" value="off"><small class="note">ARP-poisons selected hosts off the gateway. Needs an STA connection.</small>`,
+   live:s=>{const hs=selAll('hosts')?DEVICES.filter(d=>d.ip!=='—'):selItems('hosts');return (hs.length?hs:DEVICES.filter(d=>d.ip!=='—').slice(0,3)).map((h,i)=>`<div class="liverow"><span>⊘ ${h.ip} · ${esc(h.vendor)}</span><button class="cutbtn ${i%2?'':'on'}" onclick="this.classList.toggle('on')">${i%2?'resume':'cut'}</button></div>`).join('');}},
+ jam_detect:{unit:'alerts',usb:1,targets:[],params:`<label class="f">Threshold (frames/s)</label><input class="t" value="10">`,
+   live:s=>{const rate=(s%7)*6;const jam=rate>30;return `<div class="liverow"><span>deauth/disassoc rate</span><span class="tag ${jam?'':'ok'}">${rate}/s</span></div><div class="gauge"><i style="width:${Math.min(100,rate*2)}%"></i></div><div class="liverow"><span>${jam?'⚠ JAMMING DETECTED':'✔ channel clear'}</span><span class="tag ${jam?'':'ok'}">${jam?'ALERT':'OK'}</span></div>`;}},
+};
+
+let curFeat=null,SEL={};
+function sourceFor(tg){if(tg.kind==='networks')return NETS;let d=DEVICES.slice();if(tg.lanOnly)d=d.filter(x=>x.ip!=='—');if(tg.filterByAp){const ap=selItems(tg.filterByAp)[0];if(ap)d=d.filter(x=>x.ap===ap.ssid);}return d;}
+function selSummary(tg){const s=SEL[tg.id];if(!s||(!s.all&&!s.items.length))return tg.optional?'channel only':(tg.mode==='single'?'tap to select':(tg.allowAll?'ALL':'none'));
+  if(s.all)return 'ALL / BROADCAST';if(tg.kind==='networks'){const n=s.items[0];return tg.mode==='single'?`${n.ssid} · ${n.bssid.slice(0,8)}…`:`${s.items.length} SSID${s.items.length>1?'s':''}`;}
+  if(tg.mode==='single'){const d=s.items[0];return `${d.ip!=='—'?d.ip:d.mac}`;}return s.items.length===1?`${s.items[0].ip!=='—'?s.items[0].ip:s.items[0].vendor}`:`${s.items.length} devices`;}
+function openAtk(k){curFeat=FT(k);const spec=SPEC[k];
+  if(RUNNING[k]){SEL=Object.assign({},RUNNING[k].sel);}
+  else{SEL={};(spec.targets||[]).forEach(tg=>{if(tg.mode==='single'&&!tg.optional){const src=sourceFor(tg);const def=tg.kind==='networks'?src.find(n=>n.enc)||src[0]:src[0];SEL[tg.id]={all:false,items:def?[def]:[]};}else if(tg.allowAll){SEL[tg.id]={all:true,items:[]};}else SEL[tg.id]={all:false,items:[]};});}
+  el('atk-title').textContent=curFeat.t;el('atk-sub').textContent=k;el('atk-warn').textContent=spec.usb?'⚠ USB RECOMMENDED · BLE capture is lossy':'⚠ USE ONLY ON NETWORKS YOU OWN';
+  el('atk-desc-t').textContent=DESC[k]||'';
+  renderForm();updateCtrl();go('attackctl');}
+function renderForm(){const spec=SPEC[curFeat.k];let h='';(spec.targets||[]).forEach(tg=>{h+=`<label class="f">${tg.label}${tg.mode==='multi'?' · multi':''}</label><div class="tfield" onclick="openPicker('${tg.id}')"><span class="tv ${(!SEL[tg.id]||(!SEL[tg.id].all&&!SEL[tg.id].items.length))?'empty':''}" id="tv-${tg.id}">${selSummary(tg)}</span><span class="chev">▸</span></div>`;});h+=spec.params||'';el('atk-form').innerHTML=h;}
+function liveWrap(h){return `<div class="panel"><div class="in">${h}</div></div>`;}
+function liveFor(k){CTXSEL=RUNNING[k]?RUNNING[k].sel:SEL;const h=SPEC[k].live(RUNNING[k]?RUNNING[k].sent:0);CTXSEL=null;return h;}
+function updateCtrl(){const k=curFeat.k,btn=el('atk-btn'),r=RUNNING[k];el('atk-reason').textContent='';
+  if(r){el('atk-state').textContent='ARMED';el('atk-state').className='status-big display armed';el('atk-counter').classList.remove('hidden');el('atk-counter').textContent=r.sent.toLocaleString()+' '+SPEC[k].unit;el('atk-live').innerHTML=liveWrap(liveFor(k));
+    btn.textContent='■ STOP';btn.className='btn accent';btn.disabled=false;btn.style.opacity='1';}
+  else{const ca=canAdd(k);el('atk-state').textContent='IDLE';el('atk-state').className='status-big display idle';el('atk-counter').classList.add('hidden');el('atk-live').innerHTML='';
+    btn.textContent=ca.ok?'▶ ARM':'✕ BLOCKED';btn.className='btn '+(ca.ok?'arm':'ghost');btn.disabled=!ca.ok;btn.style.opacity=ca.ok?'1':'.6';if(!ca.ok)el('atk-reason').textContent='⚠ '+ca.why;}
+}
+function startFeat(k){RUNNING[k]={sent:0,sel:Object.assign({},SEL),flag:0,timer:null};pushAct(k,'started');
+  RUNNING[k].timer=setInterval(()=>{RUNNING[k].sent+=Math.floor(7+Math.random()*40);pushResults(k);renderTray();renderResultCounts();if(document.getElementById('attackctl').classList.contains('on')&&curFeat&&curFeat.k===k)updateCtrl();},350);
+  renderTray();renderTiles();}
+function stopFeat(k){if(RUNNING[k]){clearInterval(RUNNING[k].timer);delete RUNNING[k];pushAct(k,'stopped');}renderTray();renderTiles();renderResultCounts();if(curFeat&&curFeat.k===k&&document.getElementById('attackctl').classList.contains('on'))updateCtrl();}
+function toggleAtk(){const k=curFeat.k;if(RUNNING[k]){stopFeat(k);updateCtrl();return;}
+  const ca=canAdd(k);if(!ca.ok){toast(ca.why);return;}
+  if(failNext){failNext=false;if(el('tg-fail'))el('tg-fail').classList.remove('on');showAtkError('command rejected · device busy (ERR 0x03)');return;}
+  startFeat(k);updateCtrl();}
+function pushAct(feat,msg){ACTIVITY.unshift({t:now(),feat,msg});if(ACTIVITY.length>60)ACTIVITY.pop();renderActivity();}
+function pushResults(k){const r=RUNNING[k];
+  if(k==='evil_portal'&&r.sent>90&&!r.flag){r.flag=1;const ap=((r.sel.ap||{}).items||[])[0];CREDS.unshift({ssid:(ap?ap.ssid:'TESTNET')+'_guest',user:'guest',pwd:'summer!23',source:'evil_portal',t:now()});pushAct(k,'captured credential');}
+  if((k==='handshake'||k==='sniffer')&&r.sent>85&&!r.flag){r.flag=1;const ap=((r.sel.ap||{}).items||[])[0]||{ssid:'TESTNET',bssid:'E8:9C:25:00:00:01'};HANDSHAKES.unshift({ssid:ap.ssid,bssid:ap.bssid||'—',eapol:'4/4',size:(20+Math.floor(Math.random()*18))+' KB',t:now(),source:k});pushAct(k,'EAPOL handshake captured');}
+  if(r.sent%5<1){const m={deauth_flood:'deauth frames broadcast',deauth_target:'clients deauthed',netcut:'host ARP-poisoned',karma:'probe answered',beacon_spam:'beacons broadcast',jam_detect:'monitoring deauth rate'};if(m[k])pushAct(k,m[k]);}
+}
+
+// ===== picker =====
+let pk=null;
+function openPicker(id){const tg=(SPEC[curFeat.k].targets||[]).find(t=>t.id===id);const cur=SEL[id]||{all:false,items:[]};pk={tg,temp:{all:cur.all,items:cur.items.slice()}};el('sheet-title').textContent=tg.label;renderSheet();el('sheet').classList.remove('hidden');}
+function renderSheet(){const tg=pk.tg,src=sourceFor(tg),isNet=tg.kind==='networks',rad=tg.mode==='single';let rows='';
+  if(tg.allowAll)rows+=`<div class="pick all ${pk.temp.all?'sel':''}" onclick="pickAll()"><div class="cb">${pk.temp.all?'✓':''}</div><div class="pi"><div class="a">ALL / BROADCAST</div><div class="b">every ${isNet?'network':'device'} ${tg.filterByAp?'on this AP':'in range'}</div></div></div>`;
+  rows+=src.map((o,i)=>{const sel=!pk.temp.all&&pk.temp.items.some(x=>x===o||(x.mac&&x.mac===o.mac)||(x.bssid&&x.bssid===o.bssid));const a=isNet?esc(o.ssid):`${o.ip!=='—'?o.ip+' · ':''}${esc(o.vendor)} · ${esc(o.role)}`;const b=isNet?`${o.bssid} · CH${o.ch} · ${o.enc?'WPA2':'OPEN'}`:`${o.mac}${o.ap?' · '+esc(o.ap):''}`;return `<div class="pick ${rad?'rad':''} ${sel?'sel':''}" onclick="pickRow(${i})"><div class="cb">${sel?(rad?'●':'✓'):''}</div><div class="pi"><div class="a">${a}</div><div class="b">${b}</div></div>${o.rssi?barsHTML(o.rssi):''}</div>`;}).join('');
+  if(tg.kind==='devices'&&!devScanned)rows+=`<small class="note">Tip: Targets ▸ Devices ▸ Scan Hosts resolves IPs + device info first.</small>`;
+  el('sheet-list').innerHTML=rows;}
+function pickAll(){pk.temp.all=!pk.temp.all;if(pk.temp.all)pk.temp.items=[];renderSheet();}
+function pickRow(i){const o=sourceFor(pk.tg)[i];pk.temp.all=false;if(pk.tg.mode==='single'){pk.temp.items=[o];confirmSheet();return;}const ix=pk.temp.items.findIndex(x=>x===o);if(ix>=0)pk.temp.items.splice(ix,1);else pk.temp.items.push(o);renderSheet();}
+function confirmSheet(){SEL[pk.tg.id]={all:pk.temp.all,items:pk.temp.items.slice()};(SPEC[curFeat.k].targets||[]).forEach(t=>{if(t.filterByAp===pk.tg.id)SEL[t.id]={all:true,items:[]};});closeSheet();renderForm();}
+function closeSheet(){el('sheet').classList.add('hidden');pk=null;}
+
+// ===== files =====
+const SD={
+ '/':[{n:'evil_portals',dir:1},{n:'wordlists',dir:1},{n:'BrucePCAP',dir:1},{n:'BruceEvilCreds',dir:1},{n:'BruceJS',dir:1},{n:'ssid_list.txt',size:'412 B',type:'text'},{n:'bruce.conf',size:'2.1 KB',type:'text'}],
+ '/evil_portals':[{n:'router.html',size:'2.8 KB',type:'text'},{n:'google.html',size:'3.4 KB',type:'text'},{n:'starbucks.html',size:'4.1 KB',type:'text'}],
+ '/wordlists':[{n:'rockyou-top10k.txt',size:'88 KB',type:'text'},{n:'common.txt',size:'12 KB',type:'text'}],
+ '/BrucePCAP':[{n:'HS_TESTNET.pcap',size:'24 KB',type:'pcap'}],
+ '/BruceEvilCreds':[{n:'Bruce_creds.csv',size:'320 B',type:'text'}],
+ '/BruceJS':[{n:'blink.js',size:'240 B',type:'text'}],
+};
+const FILE_CONTENT={
+ '/evil_portals/router.html':'<!-- AP="Router Login" -->\n<html><head><title>Router Admin</title></head>\n<body>\n <h2>Firmware update required</h2>\n <form method="POST" action="/creds">\n  <input name="user" placeholder="admin">\n  <input name="pass" type="password" placeholder="password">\n  <button>Authenticate</button>\n </form>\n</body></html>',
+ '/evil_portals/google.html':'<!-- AP="Google Starbucks" -->\n<html><head><title>Sign in - Google Accounts</title></head>\n<body>\n <form method="POST" action="/creds">\n  <input name="email" placeholder="Email">\n  <input name="password" type="password">\n  <button>Next</button>\n </form>\n</body></html>',
+ '/ssid_list.txt':'Free_Airport_WiFi\nxfinitywifi\nATT-WIFI\nStarbucks WiFi\nGoogle Starbucks\nBoingoHotspot',
+ '/bruce.conf':'{\n  "wifiAp": {"ssid":"BruceNet","pwd":"brucenet"},\n  "webUI": {"user":"admin"},\n  "wifiMAC": "",\n  "devMode": 1\n}',
+ '/wordlists/common.txt':'123456\npassword\nqwerty123\nadmin\nletmein\niloveyou',
+ '/BruceJS/blink.js':'var led = require("led");\nwhile (true) {\n  led.set(255,0,0); delay(400);\n  led.set(0,0,0);   delay(400);\n}',
+};
+let fpath='/',fpick=null,edPath=null;
+function openFiles(path){fpick=null;fpath=path||'/';go('files');renderFiles();}
+function openFilesPicker(path,cb){fpick=cb;fpath=path;go('files');renderFiles();}
+function renderFiles(){
+  el('files-sub').textContent=fpick?'SELECT A FILE':'BROWSE · EDIT · UPLOAD';renderSD();
+  const parts=fpath.split('/').filter(Boolean);el('crumb').innerHTML='<b onclick="openFiles(\'/\')">sd:</b> /'+parts.map((p,i)=>`<span onclick="openFiles('/${parts.slice(0,i+1).join('/')}')"> ${p} /</span>`).join('');
+  const entries=SD[fpath]||[];el('files-count').textContent=entries.length+' ITEMS';
+  let h=(fpath!=='/')?`<div class="frow" onclick="openFiles('/${parts.slice(0,-1).join('/')}')"><span class="fi">↩</span><span class="fn">..</span></div>`:'';
+  h+=entries.map(e=>e.dir?`<div class="frow" onclick="openFiles('${fpath==='/'?'':fpath}/${e.n}')"><span class="fi">▸</span><span class="fn">${e.n}/</span><span class="fs">dir</span></div>`:`<div class="frow" onclick="fileTap('${(fpath==='/'?'':fpath)}/${e.n}','${e.type}')"><span class="fi">${e.type==='pcap'?'≋':'✎'}</span><span class="fn">${e.n}</span><span class="fs">${e.size}</span></div>`).join('');
+  if(sdUsed>=100)h='<div class="warn">⚠ SD CARD FULL · delete files to free space</div>'+h;
+  el('files-list').innerHTML=h||'<div class="item" style="color:var(--dim)">empty</div>';}
+function fileTap(path,type){if(fpick){const cb=fpick;fpick=null;cb(path);return;}openFile(path,type);}
+function openFile(path,type){if(type==='pcap'){toast('pcap '+path.split('/').pop()+' — export or crack from Results');return;}edPath=path;el('ed-name').textContent=path;el('ed-text').value=FILE_CONTENT[path]!==undefined?FILE_CONTENT[path]:'# '+path+'\n# (new / empty file)\n';el('editor').classList.remove('hidden');}
+function saveFile(){FILE_CONTENT[edPath]=el('ed-text').value;el('editor').classList.add('hidden');toast('Saved '+edPath.split('/').pop()+' → SD');}
+function uploadFile(){if(sdUsed>=100){toast('SD full — free space to upload');return;}const n='upload_'+Math.floor(Math.random()*900+100)+'.txt';(SD[fpath]=SD[fpath]||[]).push({n,size:'1.0 KB',type:'text'});sdUsed=Math.min(100,sdUsed+7);renderFiles();toast('Uploaded '+n+(el('lk-ble').classList.contains('on')?' (BLE — slow for large files)':''));}
+
+// ===== results =====
+function renderResultCounts(){el('c-creds').textContent=CREDS.length;el('c-hs').textContent=HANDSHAKES.length;el('c-hosts').textContent=devScanned?DEVICES.length:0;el('c-act').textContent=ACTIVITY.length;}
+function renderCredsList(){el('creds-list').innerHTML=CREDS.length?CREDS.map(c=>`<div class="hostcard"><div class="in"><div class="top" style="display:flex;justify-content:space-between"><div class="ip" style="font-size:14px">${esc(c.ssid)}</div><span class="badge src">${c.source}</span></div><div class="info"><span class="k">User</span><span class="v mono">${esc(c.user||'—')}</span><span class="k">Pass</span><span class="v mono" style="color:var(--armed)">${esc(c.pwd)}</span><span class="k">Time</span><span class="v mono">${c.t}</span></div></div></div>`).join(''):'<div class="panel"><div class="in"><small class="note">No credentials captured yet. Run Evil Portal.</small></div></div>';}
+function renderHsList(){el('hs-list').innerHTML=HANDSHAKES.length?HANDSHAKES.map((h,i)=>`<div class="hostcard"><div class="in"><div class="top" style="display:flex;justify-content:space-between"><div class="ip" style="font-size:14px">${esc(h.ssid)}</div><span class="badge src">${h.source}</span></div><div class="info"><span class="k">BSSID</span><span class="v mono">${h.bssid}</span><span class="k">EAPOL</span><span class="v mono">${h.eapol}</span><span class="k">Size</span><span class="v mono">${h.size} · ${h.t}</span></div><div class="hact"><button class="safe" onclick="crackHs(${i})">▸ CRACK</button><button onclick="openFiles('/BrucePCAP')">⇧ EXPORT</button><button onclick="if(confirm('Delete this handshake capture?')){HANDSHAKES.splice(${i},1);renderAll();toast('Deleted')}">✕ DELETE</button></div></div></div>`).join(''):'<div class="panel"><div class="in"><small class="note">No handshakes yet. Run Handshake or Sniffer (USB).</small></div></div>';}
+function crackHs(i){openFilesPicker('/wordlists',(wl)=>{const h=HANDSHAKES[i];toast('Cracking '+h.ssid+' vs '+wl.split('/').pop()+'…');setTimeout(()=>{CREDS.unshift({ssid:h.ssid,user:'',pwd:'Summer2024!',source:'handshake',t:now()});pushAct('handshake','cracked '+h.ssid+' → Summer2024!');renderAll();go('r-creds');toast('Cracked → Credentials');},1200);});}
+function renderHostsSnap(){el('hosts-snap').innerHTML=lastSweep?`<div class="panel corner"><div class="in"><div class="row"><span class="lbl">Subnet</span><span class="val mono">${lastSweep.subnet}</span></div><div class="row"><span class="lbl">Hosts</span><span class="val mono">${lastSweep.n}</span></div><div class="row"><span class="lbl">Swept</span><span class="val mono">${lastSweep.t}</span></div></div></div><button class="btn sm" onclick="segTargets('dev');go('targets')">OPEN TARGETS ▸ DEVICES</button>`:'<div class="panel"><div class="in"><small class="note">No sweep yet. Run <b style="color:var(--primary)">Scan Hosts</b> from Targets ▸ Devices.</small></div></div>';}
+function renderActivity(){if(!el('act-list'))return;el('act-list').innerHTML=ACTIVITY.map(a=>`<div class="liverow"><span><b style="color:var(--primary)">${a.t}</b> ${esc(a.msg)}</span><span class="badge src">${a.feat.replace(/_/g,' ')}</span></div>`).join('');}
+function renderAll(){renderResultCounts();renderCredsList();renderHsList();renderHostsSnap();renderActivity();}
+
+// ===== loading + error states =====
+function skelRows(n){let h='';for(let i=0;i<n;i++)h+=`<div class="skelrow"><div class="skel" style="width:${(45+Math.random()*40)|0}%"></div><div class="skel" style="width:${(25+Math.random()*25)|0}%;height:9px"></div></div>`;return h;}
+function renderLink(){el('linkbar').classList.toggle('hidden',LINK.on);const d=el('link-dot');if(d)d.style.color=LINK.on?'':'var(--armed)';}
+function dropLink(){if(!LINK.on)return;LINK.on=false;const n=Object.keys(RUNNING);n.forEach(k=>clearInterval(RUNNING[k].timer));const had=n.length;RUNNING={};pushAct('system','link lost'+(had?' — '+had+' attack(s) halted':''));renderTray();renderTiles();renderResultCounts();renderLink();if(curFeat&&el('attackctl').classList.contains('on'))updateCtrl();toast('Link lost — Bruce disconnected');}
+function reconnect(){const b=el('linkbar').querySelector('button');b.textContent='…';setTimeout(()=>{LINK.on=true;b.textContent='RECONNECT';pushAct('system','link restored');renderTray();renderTiles();renderLink();if(curFeat&&el('attackctl').classList.contains('on'))updateCtrl();toast('Reconnected');},800);}
+function showAtkError(msg){el('atk-state').textContent='ERROR';el('atk-state').className='status-big display errstate';el('atk-counter').classList.add('hidden');el('atk-live').innerHTML='';el('atk-reason').innerHTML='<span class="err">⚠ '+esc(msg)+'</span>';const b=el('atk-btn');b.textContent='↻ RETRY';b.className='btn arm';b.disabled=false;b.style.opacity='1';pushAct(curFeat.k,'command failed — '+msg);toast('Command failed');}
+function toggleFail(){failNext=!failNext;el('tg-fail').classList.toggle('on',failNext);toast(failNext?'Next ARM will return ERR':'Cleared');}
+function toggleSD(){sdUsed=sdUsed>=100?72:100;el('tg-sd').classList.toggle('on',sdUsed>=100);renderFiles();toast(sdUsed>=100?'SD card marked full':'SD card freed');}
+function renderSD(){if(!el('sd-bar'))return;const u=Math.min(100,sdUsed),full=sdUsed>=100;el('sd-bar').style.width=u+'%';el('sd-bar').className=full||u>88?'full':'';el('sd-used').textContent=u+'% used';el('sd-free').textContent=full?'FULL':(100-u)+'% free';el('sd-free').className='lbl'+(full?' err':'');}
+function setTheme(t){document.documentElement.setAttribute('data-theme',t==='phosphor'?'phosphor':'');el('th-neon').classList.toggle('on',t==='neon');el('th-phos').classList.toggle('on',t==='phosphor');try{localStorage.setItem('bd-theme',t)}catch(e){}}
+try{const s=localStorage.getItem('bd-theme');if(s)setTheme(s);}catch(e){}
+setInterval(()=>{const d=new Date();el('clock').textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')},1000);
+
+renderNets();renderDevs();renderTiles();renderTray();renderAll();renderLink();
+
+document.querySelector('.app').insertAdjacentHTML('beforeend',`
+ <section class="scr" id="ap"><div class="hd"><div><h1 class="display">AP Mode</h1><div class="sub mono">SOFT ACCESS POINT</div></div><button class="back" onclick="go('home')">‹ HOME</button></div>
+  <div class="panel"><div class="in"><label class="f">AP SSID</label><input class="t" value="BruceNet"><label class="f">Password</label><input class="t" value="brucenet"></div></div>
+  <button class="btn" onclick="el('ap-live').classList.remove('hidden')">▶ START AP</button>
+  <div class="panel corner hidden" id="ap-live"><div class="in" style="text-align:center"><div class="lbl">Broadcasting</div><div class="status-big display idle">BruceNet</div><div class="val mono">172.0.0.1</div>
+   <div style="margin:10px auto;width:92px;height:92px;background:repeating-conic-gradient(var(--fg) 0 25%,var(--bg) 0 50%) 50%/16px 16px;border:4px solid var(--fg)"></div><small class="note">QR → join network (mock)</small></div></div></section>
+ <section class="scr" id="mac"><div class="hd"><div><h1 class="display">MAC Tools</h1><div class="sub mono">STA IDENTITY</div></div><button class="back" onclick="go('home')">‹ HOME</button></div>
+  <div class="panel corner"><div class="in" style="text-align:center"><div class="lbl">Current MAC</div><div class="status-big display idle mono" id="mac-val" style="font-size:20px">24:6F:28:AB:CD:EF</div></div></div>
+  <button class="btn" onclick="macSet('02:24:19:C9:3C:AB')">⟲ RANDOMIZE</button><button class="btn accent" onclick="macSet('24:6F:28:AB:CD:EF')">⌂ RESTORE DEFAULT</button></section>
+ <section class="scr" id="saved"><div class="hd"><div><h1 class="display">Saved Nets</h1><div class="sub mono">STORED CREDENTIALS</div></div><button class="back" onclick="go('home')">‹ HOME</button></div>
+  <div class="panel"><div class="in" style="padding:4px 6px">${["TESTNET"].map(s=>`<div class="item"><div class="name"><div class="s">${s}</div><div class="m mono">WPA2 · stored</div></div><span class="lock" aria-label="locked"><svg width="11" height="12" viewBox="0 0 11 12" fill="none" stroke="currentColor" stroke-width="1"><rect x="1.5" y="5" width="8" height="6.2"/><path d="M3 5V3.3a2.5 2.5 0 0 1 5 0V5"/></svg></span></div>`).join('')}</div></div></section>`);
+function macSet(m){el('mac-val').textContent=m;el('home-mac').textContent=m;toast('MAC set '+m);}
+
+// Keyboard access for the mock's click-driven controls (the real app ships native <button>s).
+const KBSEL='[onclick]:not(button):not(a):not(input):not(select):not(textarea):not([role])';
+function kbdify(root){(root||document).querySelectorAll(KBSEL).forEach(e=>{e.tabIndex=0;e.setAttribute('role','button');});}
+kbdify();
+new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{if(n.nodeType===1)kbdify(n);}))).observe(document.querySelector('.device'),{childList:true,subtree:true});
+document.addEventListener('keydown',e=>{const t=e.target;if((e.key==='Enter'||e.key===' ')&&t.getAttribute&&t.getAttribute('role')==='button'&&t.hasAttribute('onclick')){e.preventDefault();t.click();}});
+</script>
