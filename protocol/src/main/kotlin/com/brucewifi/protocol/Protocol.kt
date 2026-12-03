@@ -3,6 +3,8 @@ package com.brucewifi.protocol
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -94,6 +96,39 @@ data class Start(
     }
 }
 
+/** Stop one running feature (multi-slot runner; §12). Bare [Stop] stops all. */
+data class StopFeature(val feature: String) : Request {
+    override fun encode() = "wifi stop ${q(feature)}"
+}
+
+/** ARP/host sweep of the joined subnet → `OK {hosts:[...]}` (§12). */
+data object ScanHosts : Request {
+    override fun encode() = "wifi hosts"
+}
+
+/**
+ * SD file-manager verbs. These use a dedicated `fs` companion command (OK/JSON
+ * replies) rather than Bruce's human-oriented `storage` CLI, so the two don't
+ * collide (§12). The firmware `fs` handler lives beside the other companion verbs.
+ */
+sealed interface Storage : Request {
+    data class List(val path: String) : Storage {
+        override fun encode() = "fs list ${q(path)}"
+    }
+    data class Read(val path: String) : Storage {
+        override fun encode() = "fs read ${q(path)}"
+    }
+    data class Write(val path: String, val content: String) : Storage {
+        override fun encode() = "fs write ${q(path)} ${q(content)}"
+    }
+    data class Mkdir(val path: String) : Storage {
+        override fun encode() = "fs mkdir ${q(path)}"
+    }
+    data class Remove(val path: String) : Storage {
+        override fun encode() = "fs remove ${q(path)}"
+    }
+}
+
 // --- Responses --------------------------------------------------------------
 
 sealed interface Response
@@ -156,3 +191,91 @@ fun Ok.state(): String? = data["state"]?.jsonPrimitive?.content
 /** `connected` from a `wifi info` reply. */
 fun Ok.connected(): Boolean =
     data["connected"]?.jsonPrimitive?.content?.toBoolean() ?: false
+
+private fun Ok.str(k: String): String? = data[k]?.jsonPrimitive?.content
+private fun Ok.intOrNull(k: String): Int? = data[k]?.jsonPrimitive?.intOrNull
+
+/** Station info from a `wifi info` reply. */
+data class StationInfo(
+    val connected: Boolean,
+    val mac: String,
+    val ssid: String? = null,
+    val ip: String? = null,
+    val rssi: Int? = null,
+    val ch: Int? = null,
+    val bssid: String? = null,
+)
+
+fun Ok.info(): StationInfo = StationInfo(
+    connected = connected(),
+    mac = str("mac").orEmpty(),
+    ssid = str("ssid"),
+    ip = str("ip"),
+    rssi = intOrNull("rssi"),
+    ch = intOrNull("ch"),
+    bssid = str("bssid"),
+)
+
+/** The STA MAC from a `wifi mac ...` or `wifi info` reply. */
+fun Ok.mac(): String? = str("mac")
+
+/** File body from a `storage read` reply. */
+fun Ok.content(): String = str("content").orEmpty()
+
+/** `(ap,ip)` from a `wifi ap ...` reply. */
+fun Ok.apInfo(): Pair<String, String>? {
+    val ap = str("ap") ?: return null
+    return ap to (str("ip") ?: "")
+}
+
+/** Hosts from a `wifi hosts` ARP-sweep reply (§12). */
+fun Ok.hosts(): List<Device> {
+    val arr = data["hosts"]?.jsonArray ?: return emptyList()
+    return arr.map { el ->
+        val o = el.jsonObject
+        fun s(k: String) = o[k]?.jsonPrimitive?.content.orEmpty()
+        Device(
+            ip = s("ip"),
+            mac = s("mac"),
+            vendor = s("vendor"),
+            host = s("host"),
+            role = s("role"),
+            os = s("os"),
+            ports = o["ports"]?.jsonArray?.map { it.jsonPrimitive.int } ?: emptyList(),
+            ap = s("ap"),
+            rssi = o["rssi"]?.jsonPrimitive?.intOrNull ?: 0,
+        )
+    }
+}
+
+/** Directory entries from a `storage list` reply (§12). */
+fun Ok.files(): List<SdFile> {
+    val arr = data["files"]?.jsonArray ?: return emptyList()
+    return arr.map { el ->
+        val o = el.jsonObject
+        SdFile(
+            name = o["name"]!!.jsonPrimitive.content,
+            dir = o["dir"]?.jsonPrimitive?.content?.toBoolean() ?: false,
+            size = o["size"]?.jsonPrimitive?.content.orEmpty(),
+            type = o["type"]?.jsonPrimitive?.content ?: "text",
+        )
+    }
+}
+
+/** Credentials carried on an `EVT`/`OK` payload (evil portal, karma). */
+fun Response.creds(): Credential? {
+    val obj = (this as? Ok)?.data ?: (this as? Evt)?.data ?: return null
+    val c = obj["creds"]?.jsonObject ?: return null
+    return Credential(
+        ssid = c["ssid"]?.jsonPrimitive?.content.orEmpty(),
+        pwd = c["pwd"]?.jsonPrimitive?.content.orEmpty(),
+        user = c["user"]?.jsonPrimitive?.content.orEmpty(),
+    )
+}
+
+/** `(feature, sent)` from an `EVT {feature,sent}` counter line. */
+fun Evt.counter(): Pair<String, Long>? {
+    val f = data["feature"]?.jsonPrimitive?.content ?: return null
+    val sent = data["sent"]?.jsonPrimitive?.longOrNull ?: return null
+    return f to sent
+}

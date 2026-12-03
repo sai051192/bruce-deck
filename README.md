@@ -18,20 +18,48 @@ protocol on both links.
 
 ## Modules
 
-- **`:protocol`** — pure‑Kotlin/JVM codec for the wire protocol. No Android SDK;
-  unit‑tested. The `:app` (Compose) module is added in build phase P0.
+- **`:protocol`** — pure‑Kotlin/JVM codec + domain + the `Runner`/`canAdd` radio‑role
+  matrix. No Android SDK; unit‑tested on a bare JDK.
+- **`:app`** — the Android (Jetpack Compose) client. All business logic lives in a
+  pure‑Kotlin `core/` layer (`Transport`, `TransportManager`, `DeckStore`,
+  `FakeTransport`) that is JVM‑unit‑tested with no emulator; Compose UI + the real
+  `UsbSerialTransport`/`BleNusTransport` are the thin Android layer.
 - **`simulator/`** — Python fake‑Bruce that speaks the protocol, so the app and
   codec are testable without hardware.
 - **`tools/`** — `bruce_serial.py`, a host client for poking the device over USB.
 
 ## Build / test
 
-**Requires JDK 17** (Kotlin 2.0.21 fails on JDK 21+):
+**Requires JDK 17** (Kotlin 2.0.21 fails on JDK 21+) and the **Android SDK**
+(platform‑35, build‑tools 35.0.0); point Gradle at it via `local.properties`
+(`sdk.dir=…`). Then:
 
 ```sh
-JAVA_HOME=$(/usr/libexec/java_home -v 17) ./gradlew :protocol:test
+export JAVA_HOME=$(/usr/libexec/java_home -v 17)
+export ANDROID_HOME=$HOME/Library/Android/sdk
+
+# all JVM unit tests (codec, runner matrix, store↔transport pipeline) — no emulator
+./gradlew :protocol:test :app:testDebugUnitTest
+
+# Python simulator conformance
 python3 simulator/test_bruce_sim.py
+
+# build the app
+./gradlew :app:assembleDebug        # → app/build/outputs/apk/debug/app-debug.apk
+
+# instrumented Compose UI tests (need a device/emulator)
+./gradlew :app:connectedDebugAndroidTest
 ```
+
+No emulator is bundled; the app itself runs on a phone with a Bruce over USB‑OTG or
+BLE. Use the **Demo** link on the Connect screen to explore every screen with the
+in‑process simulator and no hardware.
+
+## Testing on real hardware
+
+Automated tests cover everything that doesn't need a device. For the live
+USB/BLE + offensive‑attack checks on a real Bruce, follow
+**[docs/HARDWARE_TESTING.md](docs/HARDWARE_TESTING.md)**.
 
 ## Related
 

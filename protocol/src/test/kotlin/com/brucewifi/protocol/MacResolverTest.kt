@@ -1,0 +1,51 @@
+package com.brucewifi.protocol
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/** OUI → vendor/type resolution, randomized-MAC detection, and blank-only fill. */
+class MacResolverTest {
+    private fun host(mac: String, vendor: String = "", role: String = "") =
+        Device(ip = "192.168.0.5", mac = mac, vendor = vendor, role = role)
+
+    @Test
+    fun resolvesKnownOuiToVendorAndType() {
+        val d = MacResolver.resolve(host("A4:83:E7:00:00:05")) // Apple
+        assertEquals("Apple", d.vendor)
+        assertEquals("Apple device", d.role)
+    }
+
+    @Test
+    fun routerVendorGetsRouterRole() {
+        assertEquals("Router / AP", MacResolver.resolve(host("E8:9C:25:00:00:01")).role) // TP-Link
+    }
+
+    @Test
+    fun randomizedMacIsFlaggedNotVendored() {
+        // B2 → low nibble bit1 set → locally-administered (phone Wi-Fi privacy MAC).
+        assertTrue(MacResolver.isLocallyAdministered("AA:BB:CC:00:00:06"))
+        val d = MacResolver.resolve(host("AA:BB:CC:00:00:06"))
+        assertEquals("", d.vendor)
+        assertEquals("Device · randomized MAC", d.role)
+    }
+
+    @Test
+    fun globalMacIsNotFlagged() {
+        assertFalse(MacResolver.isLocallyAdministered("A4:83:E7:00:00:05"))
+    }
+
+    @Test
+    fun unknownOuiFallsThrough() {
+        val d = MacResolver.resolve(host("00:11:22:33:44:55"))
+        assertEquals("", d.vendor)
+        assertEquals("Host", d.role)
+    }
+
+    @Test
+    fun alreadyResolvedFieldsAreNotOverwritten() {
+        val given = host("E8:9C:25:00:00:01", vendor = "FirmwareVendor", role = "Router")
+        assertEquals(given, MacResolver.resolve(given))
+    }
+}
