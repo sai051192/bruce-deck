@@ -13,7 +13,6 @@ import com.brucewifi.protocol.Response
 import com.brucewifi.protocol.Scan
 import com.brucewifi.protocol.ScanHosts
 import com.brucewifi.protocol.SdFile
-import com.brucewifi.protocol.SdState
 import com.brucewifi.protocol.Start
 import com.brucewifi.protocol.Stop
 import com.brucewifi.protocol.StopFeature
@@ -376,15 +375,12 @@ class DeckStore(
     fun failuresText(): String =
         _state.value.failures.joinToString("\n") { "[${it.time}] ${it.kind} · ${it.step}: ${it.message}" }
 
-    // --- settings / dev toggles -----------------------------------------
+    // --- settings -------------------------------------------------------
 
     fun setTheme(t: ThemeName) = _state.update { it.copy(theme = t) }
     fun setPreferredKind(k: LinkKind) = _state.update { it.copy(preferredKind = k) }
+    // failNext drives the arm-failure path; exercised by DeckStoreTest, no shipped UI.
     fun toggleFailNext() = _state.update { it.copy(failNext = !it.failNext) }
-    fun toggleSdFull() = _state.update { it.copy(sd = SdState(if (it.sd.full) 72 else 100)) }
-
-    /** Simulate a dropped link (Settings ▸ Drop link; demo only). */
-    fun dropLink() { (transport as? FakeTransport)?.drop() }
 
     // --- files (fetched on demand, not held in DeckState) ---------------
 

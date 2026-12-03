@@ -1,3 +1,9 @@
+<p align="center">
+  <img src="docs/brand/logo.svg" alt="Bruce Deck" width="520">
+</p>
+
+<p align="center"><b>v1.0.0</b> · ESP32-S3 WiFi-attack companion · USB-OTG + BLE</p>
+
 # Bruce Deck
 
 Android companion app for a device running a fork of the

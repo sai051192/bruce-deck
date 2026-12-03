@@ -5,12 +5,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -62,25 +60,8 @@ fun SettingsScreen(vm: DeckViewModel, state: DeckState) {
             color = p.dim, fontFamily = com.brucewifi.deck.ui.theme.DeckMono, fontSize = 10.sp)
     } }
 
-    SectionLabel("Error-state preview · dev")
-    Panel { Column {
-        SettingRow("Simulate link loss", "drops transport · halts attacks") {
-            Box(Modifier.border(BorderStroke(1.dp, p.line)).clickable { vm.store.dropLink() }.padding(10.dp, 6.dp)) {
-                Text("DROP LINK", color = p.primary, fontFamily = com.brucewifi.deck.ui.theme.DeckMono, fontSize = 11.sp)
-            }
-        }
-        VSpace(8)
-        SettingRow("Next ARM fails", "device returns ERR on arm") {
-            Toggle(state.failNext) { vm.store.toggleFailNext() }
-        }
-        VSpace(8)
-        SettingRow("SD card full", "blocks upload · shows error in Files") {
-            Toggle(state.sd.full) { vm.store.toggleSdFull() }
-        }
-    } }
-
     WarnBanner("Authorized security testing only")
-    SectionLabel("Bruce Deck · v1.0")
+    SectionLabel("Bruce Deck · v1.0.0")
 }
 
 @Composable
@@ -99,14 +80,4 @@ private fun SegButton(text: String, on: Boolean, onClick: () -> Unit) {
     Text(text, color = if (on) p.bg else p.dim, fontFamily = com.brucewifi.deck.ui.theme.DeckMono, fontSize = 11.sp, letterSpacing = 1.sp,
         modifier = Modifier.border(BorderStroke(1.dp, p.line)).background(if (on) p.primary else Color.Transparent)
             .clickable(onClick = onClick).padding(10.dp, 7.dp))
-}
-
-@Composable
-private fun Toggle(on: Boolean, onClick: () -> Unit) {
-    val p = BruceTheme.palette
-    Box(Modifier.size(width = 46.dp, height = 22.dp).border(BorderStroke(1.dp, if (on) p.primary else p.line))
-        .background(p.bg).clickable(onClick = onClick),
-        contentAlignment = if (on) Alignment.CenterEnd else Alignment.CenterStart) {
-        Box(Modifier.padding(2.dp).size(width = 18.dp, height = 16.dp).background(if (on) p.primary else p.dim))
-    }
 }
