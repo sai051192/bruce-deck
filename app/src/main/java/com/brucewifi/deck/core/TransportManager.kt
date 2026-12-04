@@ -10,6 +10,7 @@ import com.brucewifi.protocol.Response
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -26,11 +27,16 @@ import kotlinx.coroutines.withTimeoutOrNull
  * flight) with a timeout → `ERR timeout`; `EVT` lines are routed to [events] for
  * the running attacks/subscribers. Secrets in OK/ERR payloads are never logged.
  */
-class TransportManager(private val scope: CoroutineScope) {
+class TransportManager(
+    private val scope: CoroutineScope,
+    /** Grace window before a transport `Lost` is committed (see [scheduleLost]). */
+    private val graceMs: Long = 1500,
+) {
 
     private var transport: Transport? = null
     private var lineJob: Job? = null
     private var stateJob: Job? = null
+    private var lostJob: Job? = null
 
     private val _state = MutableStateFlow<LinkState>(LinkState.Disconnected)
     val state: StateFlow<LinkState> = _state.asStateFlow()
@@ -52,18 +58,30 @@ class TransportManager(private val scope: CoroutineScope) {
         transport = t
         lineJob = scope.launch { t.lines.collect(::onLine) }
         stateJob = scope.launch {
-            t.state.collect { s ->
-                _state.value = s
-                // A dropped link must fail the in-flight command, not hang it.
-                if (s is LinkState.Lost || s is LinkState.Disconnected) {
-                    pending?.complete(Err("link lost")); pending = null
-                }
-            }
+            // A transport `Lost` is debounced; every other state commits at once.
+            t.state.collect { s -> if (s is LinkState.Lost) scheduleLost() else { cancelLost(); commit(s) } }
         }
     }
 
+    /** Debounce a transport `Lost`: one transient glitch shouldn't flip the app
+     *  offline (and halt running attacks). Commit `Lost` only if it outlasts
+     *  [graceMs] with no recovering I/O — a returning state or an inbound line
+     *  ([onLine]) cancels it. A real disconnect still lands after the window. */
+    private fun scheduleLost() {
+        if (lostJob?.isActive == true) return
+        lostJob = scope.launch { delay(graceMs); commit(LinkState.Lost) }
+    }
+
+    private fun cancelLost() { lostJob?.cancel(); lostJob = null }
+
+    private fun commit(s: LinkState) {
+        _state.value = s
+        // A dropped link must fail the in-flight command, not hang it.
+        if (s is LinkState.Lost || s is LinkState.Disconnected) { pending?.complete(Err("link lost")); pending = null }
+    }
+
     private fun detach() {
-        lineJob?.cancel(); stateJob?.cancel()
+        lineJob?.cancel(); stateJob?.cancel(); cancelLost()
         lineJob = null; stateJob = null
         pending?.complete(Err("link closed")); pending = null
     }
@@ -92,6 +110,7 @@ class TransportManager(private val scope: CoroutineScope) {
     }
 
     private fun onLine(raw: String) {
+        cancelLost() // an inbound line means I/O is flowing — any pending Lost was a glitch
         val line = raw.trim()
         when {
             line == "OK" || line.startsWith("OK ") || line == "ERR" || line.startsWith("ERR ") -> {

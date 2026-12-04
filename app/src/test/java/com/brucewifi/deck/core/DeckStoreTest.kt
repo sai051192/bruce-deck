@@ -219,7 +219,9 @@ class DeckStoreTest {
         advanceUntilIdle()
         assertEquals(1, store.state.value.runner.count)
         t.drop()
-        advanceUntilIdle()
+        // Lost is now debounced (TransportManager grace window) — a real drop still halts
+        // every attack, but only after the window elapses with no recovering I/O.
+        advanceTimeBy(1600); advanceUntilIdle()
         assertEquals(0, store.state.value.runner.count)
         assertEquals(LinkState.Lost, store.state.value.link)
         assertTrue(store.state.value.activity.any { it.message.contains("link lost") })
