@@ -129,6 +129,16 @@ class RunnerTest {
     }
 
     @Test
+    fun onEvtCarriesAndClearsFailureError() {
+        var r = running("netcut")
+        r = r.onEvt("netcut", 0, "target not in ARP range")
+        assertEquals("target not in ARP range", r.running["netcut"]!!.error)
+        // a later plain counter EVT clears the error
+        r = r.onEvt("netcut", 12)
+        assertNull(r.running["netcut"]!!.error)
+    }
+
+    @Test
     fun stopAllClearsEverythingOnLinkLost() {
         val r = Runner(mapOf(
             "evil_portal" to RunningAttack("evil_portal", 10),

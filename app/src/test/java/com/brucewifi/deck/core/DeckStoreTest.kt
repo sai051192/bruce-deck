@@ -125,6 +125,34 @@ class DeckStoreTest {
     }
 
     @Test
+    fun handshakeSurfacesFromRealCountNotFabricated() = runTest(UnconfinedTestDispatcher()) {
+        val store = DeckStore(backgroundScope, now = { "t" })
+        store.connect(fakeTransport(backgroundScope), demo = true)
+        advanceUntilIdle()
+        store.arm("handshake")
+        advanceUntilIdle()
+        advanceTimeBy(250) // a couple of EVT ticks → num_HS (sent) >= 1
+        advanceUntilIdle()
+        val hs = store.state.value.handshakes
+        assertTrue(hs.isNotEmpty())
+        // real capture: no invented size/eapol — points at the SD artifact
+        assertEquals("captured", hs.first().eapol)
+        assertTrue(hs.first().size.contains("BrucePCAP"))
+    }
+
+    @Test
+    fun snifferDoesNotFabricateAHandshake() = runTest(UnconfinedTestDispatcher()) {
+        val store = DeckStore(backgroundScope, now = { "t" })
+        store.connect(fakeTransport(backgroundScope), demo = true)
+        advanceUntilIdle()
+        store.arm("sniffer")
+        advanceUntilIdle()
+        advanceTimeBy(2000) // many ticks — the old code fabricated a handshake at sent>60
+        advanceUntilIdle()
+        assertTrue(store.state.value.handshakes.isEmpty())
+    }
+
+    @Test
     fun compatibilityMatrixIsEnforcedByTheStore() = runTest(UnconfinedTestDispatcher()) {
         val store = DeckStore(backgroundScope, now = { "t" })
         store.connect(fakeTransport(backgroundScope), demo = true)
