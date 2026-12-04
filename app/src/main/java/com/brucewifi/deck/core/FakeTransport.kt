@@ -215,8 +215,12 @@ class FakeTransport(
                 "{\"ip\":\"192.168.50.201\",\"mac\":\"3C:22:FB:00:00:02\",\"vendor\":\"Intel\",\"host\":\"WIN-DESK01\",\"role\":\"Workstation\",\"os\":\"Windows 11\",\"ports\":[135,139,445,3389],\"ap\":\"TESTNET\",\"rssi\":-55}," +
                 "{\"ip\":\"192.168.50.112\",\"mac\":\"DC:A6:32:00:00:03\",\"vendor\":\"Raspberry Pi\",\"host\":\"pi-hole\",\"role\":\"Server · SBC\",\"os\":\"Debian 12\",\"ports\":[22,53,80],\"ap\":\"TESTNET\",\"rssi\":-58}," +
                 "{\"ip\":\"192.168.50.90\",\"mac\":\"68:54:FD:00:00:04\",\"vendor\":\"Amazon\",\"host\":\"echo-dot-3\",\"role\":\"IoT · Speaker\",\"os\":\"FireOS\",\"ports\":[8080,4070],\"ap\":\"TESTNET\",\"rssi\":-63}," +
-                "{\"ip\":\"192.168.50.44\",\"mac\":\"A4:83:E7:00:00:05\",\"vendor\":\"Apple\",\"host\":\"iPhone-01\",\"role\":\"Phone\",\"os\":\"iOS 18\",\"ports\":[62078],\"ap\":\"TESTNET\",\"rssi\":-61}," +
-                "{\"ip\":\"—\",\"mac\":\"AA:BB:CC:00:00:06\",\"vendor\":\"Samsung\",\"host\":\"—\",\"role\":\"Phone · client\",\"os\":\"—\",\"ports\":[],\"ap\":\"CoffeeShop\",\"rssi\":-72}]}"
+                // These last two ship with BLANK vendor/role so MacResolver runs for real on the
+                // demo link: A4:83:E7 is a known Apple OUI → "Apple"/"Apple device"; B2:9A:1C has
+                // the locally-administered bit → "Randomized MAC (privacy)". (The on-device UI test
+                // asserts both labels; keep both blank and the count at 6.)
+                "{\"ip\":\"192.168.50.44\",\"mac\":\"A4:83:E7:00:00:05\",\"vendor\":\"\",\"host\":\"iPhone-01\",\"role\":\"\",\"os\":\"iOS 18\",\"ports\":[62078],\"ap\":\"TESTNET\",\"rssi\":-61}," +
+                "{\"ip\":\"—\",\"mac\":\"AA:BB:CC:00:00:06\",\"vendor\":\"\",\"host\":\"—\",\"role\":\"\",\"os\":\"—\",\"ports\":[],\"ap\":\"CoffeeShop\",\"rssi\":-72}]}"
 
         private val SD = mapOf(
             "/" to "[{\"name\":\"evil_portals\",\"dir\":true},{\"name\":\"wordlists\",\"dir\":true},{\"name\":\"BrucePCAP\",\"dir\":true},{\"name\":\"BruceEvilCreds\",\"dir\":true},{\"name\":\"BruceJS\",\"dir\":true},{\"name\":\"ssid_list.txt\",\"size\":\"412 B\",\"type\":\"text\"},{\"name\":\"bruce.conf\",\"size\":\"2.1 KB\",\"type\":\"text\"}]",
