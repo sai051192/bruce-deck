@@ -10,11 +10,13 @@ package com.brucewifi.protocol
  * down. This is pure/Android-free so it unit-tests on a bare JDK.
  */
 
-/** A live feature and its running counter, fed by `EVT` lines. */
+/** A live feature and its running counter, fed by `EVT` lines. [error] is set when
+ *  the firmware reports the feature failed (e.g. netcut "target not in ARP range"). */
 data class RunningAttack(
     val key: String,
     val sent: Long = 0,
     val startedAt: Long = 0,
+    val error: String? = null,
 )
 
 /** The verdict for arming [Attack] `key`: either allowed, or blocked with the
@@ -92,10 +94,10 @@ data class Runner(
     /** Halt everything (link lost). */
     fun stopAll(): Runner = Runner()
 
-    /** Apply a counter update from an `EVT {feature,sent}` line. */
-    fun onEvt(feature: String, sent: Long): Runner {
+    /** Apply a counter update from an `EVT {feature,sent[,error]}` line. */
+    fun onEvt(feature: String, sent: Long, error: String? = null): Runner {
         val cur = running[feature] ?: return this
-        return copy(running = running + (feature to cur.copy(sent = sent)))
+        return copy(running = running + (feature to cur.copy(sent = sent, error = error)))
     }
 
     /** Bump a feature's counter by [delta] (when EVTs are deltas, not absolutes). */

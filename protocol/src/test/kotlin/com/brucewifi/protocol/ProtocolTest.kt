@@ -101,4 +101,17 @@ class ProtocolTest {
         assertTrue(ProtocolCodec.decode("OK") is Ok)
         assertTrue(ProtocolCodec.decode("garbage line") is Err)
     }
+
+    @Test
+    fun evtErrorFieldParsesAlongsideCounter() {
+        val evt = ProtocolCodec.decode("""EVT {"feature":"netcut","sent":0,"error":"target not in ARP range"}""") as Evt
+        assertEquals("netcut" to 0L, evt.counter())
+        assertEquals("target not in ARP range", evt.errorText())
+    }
+
+    @Test
+    fun evtWithoutErrorHasNullErrorText() {
+        val evt = ProtocolCodec.decode("""EVT {"feature":"sniffer","sent":42}""") as Evt
+        assertEquals(null, evt.errorText())
+    }
 }

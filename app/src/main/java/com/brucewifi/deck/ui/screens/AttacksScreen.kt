@@ -186,6 +186,12 @@ fun AttackControlScreen(vm: DeckViewModel, state: DeckState) {
         }
         if (running) Text("${state.runner.running[key]!!.sent} ${a.unit}", color = p.armed,
             fontFamily = com.brucewifi.deck.ui.theme.DeckMono, fontSize = 22.sp)
+        // Firmware-reported failure (e.g. netcut target not in ARP range): the count
+        // stays 0, so show WHY instead of a silent "0 cut".
+        if (running) state.runner.running[key]?.error?.let { err ->
+            Text("⚠ $err", color = p.warn, fontFamily = com.brucewifi.deck.ui.theme.DeckMono,
+                fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+        }
     } }
 
     if (running) LiveView(vm, state, key)

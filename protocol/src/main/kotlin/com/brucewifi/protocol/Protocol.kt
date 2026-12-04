@@ -279,3 +279,6 @@ fun Evt.counter(): Pair<String, Long>? {
     val sent = data["sent"]?.jsonPrimitive?.longOrNull ?: return null
     return f to sent
 }
+
+/** The optional `error` on an `EVT` line (e.g. netcut "target not in ARP range"). */
+fun Evt.errorText(): String? = data["error"]?.jsonPrimitive?.content

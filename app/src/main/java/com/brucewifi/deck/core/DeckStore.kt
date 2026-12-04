@@ -20,6 +20,7 @@ import com.brucewifi.protocol.Storage
 import com.brucewifi.protocol.content
 import com.brucewifi.protocol.counter
 import com.brucewifi.protocol.creds
+import com.brucewifi.protocol.errorText
 import com.brucewifi.protocol.files
 import com.brucewifi.protocol.hosts
 import com.brucewifi.protocol.info
@@ -308,7 +309,9 @@ class DeckStore(
 
     private fun onEvent(evt: Evt) {
         evt.counter()?.let { (feature, sent) ->
-            _state.update { it.copy(runner = it.runner.onEvt(feature, sent)) }
+            val err = evt.errorText()
+            _state.update { it.copy(runner = it.runner.onEvt(feature, sent, err)) }
+            if (err != null) logActivity(feature, "failed — $err")
             maybeCapture(feature, sent)
         }
         evt.creds()?.let { c ->
@@ -326,15 +329,23 @@ class DeckStore(
         }
     }
 
-    /** Demo parity with the mock: capture features yield a handshake once per run. */
+    /** Surface a REAL capture (no fabricated data). For `handshake`, EVT `sent` is the
+     *  firmware's num_HS, so sent >= 1 means an actual WPA handshake landed on the SD card
+     *  (/BrucePCAP) — surface it once per run, pointing the user at the real artifact.
+     *  `sniffer` writes a pcap, not a handshake: its progress is the live packet counter
+     *  (runner tile) + the pcap on the Files screen, so it fabricates nothing here. */
     private fun maybeCapture(feature: String, sent: Long) {
-        if (feature in setOf("handshake", "sniffer") && sent > 60 && captured.add(feature)) {
+        if (feature == "handshake" && sent >= 1 && captured.add(feature)) {
+            // handshake runs AP-less (promiscuous), so key off the attack's target, not the
+            // (usually absent) station — same as the evil_portal credential path above.
+            val tgt = captureTargets[feature]
             val st = _state.value.station
-            val ap = st?.ssid ?: "TESTNET"
-            val hs = Handshake(ap, st?.bssid ?: "—", "4/4", "24 KB", feature, now())
+            val ap = tgt?.first?.ifBlank { null } ?: st?.ssid ?: "—"
+            val bss = tgt?.second?.ifBlank { null } ?: st?.bssid.orEmpty()
+            val hs = Handshake(ap, bss, eapol = "captured", size = "on SD ▸ /BrucePCAP", source = "handshake", time = now())
             _state.update { it.copy(handshakes = listOf(hs) + it.handshakes) }
-            updateVault { it.addHandshake(ap, st?.bssid.orEmpty(), hs) }
-            logActivity(feature, "EAPOL handshake captured")
+            updateVault { it.addHandshake(ap, bss, hs) }
+            logActivity(feature, "WPA handshake captured → SD /BrucePCAP")
         }
     }
 
