@@ -17,6 +17,7 @@ import com.brucewifi.protocol.Start
 import com.brucewifi.protocol.Stop
 import com.brucewifi.protocol.StopFeature
 import com.brucewifi.protocol.Storage
+import com.brucewifi.protocol.apInfo
 import com.brucewifi.protocol.content
 import com.brucewifi.protocol.counter
 import com.brucewifi.protocol.creds
@@ -357,9 +358,12 @@ class DeckStore(
 
     // --- AP / MAC --------------------------------------------------------
 
-    fun startAp(ssid: String? = null, pwd: String? = null) = scope.launch {
-        manager.request(com.brucewifi.protocol.StartAp(ssid, pwd))
-        logActivity("system", "AP started")
+    /** Start a soft AP; [onResult] gets the firmware's reported `(ap, ip)` (null on
+     *  error) so the UI can show the real broadcast IP instead of a guessed literal. */
+    fun startAp(ssid: String? = null, pwd: String? = null, onResult: (Pair<String, String>?) -> Unit = {}) = scope.launch {
+        val info = (manager.request(com.brucewifi.protocol.StartAp(ssid, pwd)) as? Ok)?.apInfo()
+        onResult(info)
+        logActivity("system", "AP started" + (info?.let { " · ${it.first} @ ${it.second}" } ?: ""))
     }
 
     fun macRandom() = setMac(com.brucewifi.protocol.Mac.Random)

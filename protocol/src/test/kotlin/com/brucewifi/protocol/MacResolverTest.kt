@@ -28,7 +28,22 @@ class MacResolverTest {
         assertTrue(MacResolver.isLocallyAdministered("AA:BB:CC:00:00:06"))
         val d = MacResolver.resolve(host("AA:BB:CC:00:00:06"))
         assertEquals("", d.vendor)
-        assertEquals("Device · randomized MAC", d.role)
+        assertEquals("Randomized MAC (privacy)", d.role)
+    }
+
+    @Test
+    fun expandedTableResolvesNewConsumerVendors() {
+        // A sample across the expanded OUI table (Fix 3): each resolves to its vendor + role.
+        fun v(mac: String) = MacResolver.resolve(host(mac)).vendor
+        fun r(mac: String) = MacResolver.resolve(host(mac)).role
+        assertEquals("Microsoft", v("00:17:FA:01:02:03"))
+        assertEquals("Computer · Microsoft", r("00:17:FA:01:02:03"))
+        assertEquals("LG", v("00:E0:91:AA:BB:CC"))
+        assertEquals("Sony", v("00:0A:D9:11:22:33"))
+        assertEquals("Game console · Nintendo", r("00:09:BF:44:55:66"))
+        assertEquals("Espressif", v("24:6F:28:77:88:99"))
+        assertEquals("Xiaomi", v("0C:1D:AF:00:00:01"))
+        assertEquals("Router / AP", r("00:0F:B5:de:ad:01")) // Netgear, lower-case input
     }
 
     @Test
