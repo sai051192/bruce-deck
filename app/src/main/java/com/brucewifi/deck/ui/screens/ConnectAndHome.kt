@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -361,13 +366,43 @@ fun MiscScreens(vm: DeckViewModel, state: DeckState) {
 
 @Composable
 private fun ApScreen(vm: DeckViewModel, state: DeckState) {
+    val p = BruceTheme.palette
+    var ssid by remember { mutableStateOf("BruceNet") }
+    var pwd by remember { mutableStateOf("brucenet") }
     var started by remember { mutableStateOf(false) }
+    var apInfo by remember { mutableStateOf<Pair<String, String>?>(null) }
+    // SSID required; password is open (empty) or WPA2 (≥8). Never send a malformed `wifi ap`.
+    val error = when {
+        ssid.isBlank() -> "SSID can't be empty"
+        pwd.isNotEmpty() && pwd.length < 8 -> "Password must be empty (open) or 8+ chars (WPA2)"
+        else -> null
+    }
     ScreenHeader("AP Mode", "Soft Access Point") { TextAction("‹ HOME", { vm.go(Route.Home) }) }
-    Panel { Column { Lbl("AP SSID"); Val("BruceNet"); VSpace(8); Lbl("Password"); Val("brucenet") } }
-    DeckButton(if (started) "AP RUNNING" else "▶ START AP", { started = true; vm.store.startAp() })
-    if (started) Panel { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Lbl("Broadcasting"); StatusBig("BruceNet"); Val("172.0.0.1", mono = true)
+    Panel { Column {
+        Lbl("AP SSID"); ApField(ssid, { ssid = it; started = false }, "network name")
+        VSpace(10)
+        Lbl("Password"); ApField(pwd, { pwd = it; started = false }, "8+ chars, or empty for open", password = true)
+        if (error != null) { VSpace(8); Text("⚠ $error", color = p.armed, fontFamily = Mono, fontSize = 10.sp) }
     } }
+    DeckButton(if (started) "AP RUNNING" else "▶ START AP", {
+        if (error == null) { started = true; vm.store.startAp(ssid, pwd) { apInfo = it } }
+    })
+    if (started) Panel { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+        Lbl("Broadcasting"); StatusBig(apInfo?.first ?: ssid); Val(apInfo?.second ?: "…", mono = true)
+    } }
+}
+
+/** One AP config input, styled like the app's other BasicTextFields. */
+@Composable
+private fun ApField(value: String, onChange: (String) -> Unit, hint: String, password: Boolean = false) {
+    val p = BruceTheme.palette
+    Box(Modifier.fillMaxWidth().border(BorderStroke(1.dp, p.line)).background(p.bg).padding(10.dp)) {
+        BasicTextField(value, onChange, singleLine = true,
+            textStyle = TextStyle(color = p.fg, fontFamily = Mono, fontSize = 13.sp),
+            cursorBrush = SolidColor(p.primary), modifier = Modifier.fillMaxWidth(),
+            visualTransformation = if (password) PasswordVisualTransformation() else VisualTransformation.None,
+            decorationBox = { inner -> if (value.isEmpty()) Text(hint, color = p.dim, fontFamily = Mono, fontSize = 13.sp); inner() })
+    }
 }
 
 @Composable
