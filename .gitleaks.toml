@@ -1,0 +1,17 @@
+# gitleaks config for bruce-deck — https://github.com/gitleaks/gitleaks
+# Keep the full default ruleset, plus a narrow allowlist for known false positives.
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known false positives"
+# KDoc comment "merge/dedup/association" trips the entropy-based generic-api-key rule.
+regexes = [
+  '''merge/dedup/association''',
+]
+# Build artifacts are gitignored and never published, but allowlist them so a local
+# `gitleaks dir .` doesn't flag random bytes in compiled .dex/.class files.
+paths = [
+  '''(^|/)build/''',
+  '''\.kotlin/''',
+]

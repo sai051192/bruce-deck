@@ -4,7 +4,7 @@ Status legend: **PASS** · **FAIL** · **BLOCKED** (external/hardware) · **TODO
 
 Targets: WiFi `TESTNET` (2.4 GHz) / `TESTNET5` (5 GHz ch44) on 192.168.50.0/24 ·
 Test host `operator@192.168.50.112` (Ubuntu, 5 GHz client, MAC aa:bb:cc:00:11:22) ·
-Bruce STA MAC 24:6f:28:ab:cd:ef · gateway 192.168.50.1 (e8:9c:25:00:00:01).
+Bruce STA MAC 24:6f:28:ab:cd:ef · gateway 192.168.50.1 (aa:bb:cc:00:00:01).
 
 Three links, each exercising the **same** companion protocol (`wifi …` / `fs …` → `OK/ERR/EVT`):
 - **DEMO** (FakeTransport) — app logic only.
@@ -55,7 +55,7 @@ Harness lessons (Phase 0): (a) **Never pulse DTR/RTS on this board** — it brea
 |4.4| `wifi scan` over BLE | PASS | TARGETS populated 27 networks over BLE |
 |4.5| `wifi connect` over BLE (coexistence live-test) | **PASS** | Joined TESTNET over BLE → STATION TESTNET, IPV4 192.168.50.203, MAC 24:6F:28:AB:CD:EF. **Coexistence CONFIRMED** — sustained WiFi assoc while BLE link live. (Earlier "Wifi Offline" was the Gboard auto-space mangling the password, not a radio/RAM limit. post-mode internal heap ~27 KB still sufficed.) |
 |4.6| **scan hosts** over BLE (app) | PASS | Tapped SCAN HOSTS over BLE → firmware `COMMAND: wifi hosts` → app DEVICES populated 7 hosts (.1/.23/.51/.74/.181/.182/+1). The original "scan hosts not working" now works through the app over BLE. |
-|4.7| **netcut** over BLE (app), measured from host | **PASS** | Full chain over BLE: app join TESTNET → scan hosts → host card → ARP CUT → safety confirm → ARM. Host log: **net=DOWN ~43 s** (34 samples), gateway ARP poisoned to Bruce MAC 24:6f:28:ab:cd:ef; app STOP → **fully restored** (gw back to e8:9c:25:00:00:01, net UP). Required fix F6 (app sends target MAC; firmware now matches MAC or IP). Minor: app "cut" counter stays 0 (runner emits no EVT progress for netcut) — cosmetic. |
+|4.7| **netcut** over BLE (app), measured from host | **PASS** | Full chain over BLE: app join TESTNET → scan hosts → host card → ARP CUT → safety confirm → ARM. Host log: **net=DOWN ~43 s** (34 samples), gateway ARP poisoned to Bruce MAC 24:6f:28:ab:cd:ef; app STOP → **fully restored** (gw back to aa:bb:cc:00:00:01, net UP). Required fix F6 (app sends target MAC; firmware now matches MAC or IP). Minor: app "cut" counter stays 0 (runner emits no EVT progress for netcut) — cosmetic. |
 
 ## RESULT: Wi-Fi attacks DO work over BLE
 Proven live through the app over BLE, end to end: discover → connect+subscribe → `wifi info` → `wifi scan` → `wifi connect` (sustained assoc, coexistence) → **scan hosts** → **netcut** (measured host outage + restore). The earlier "BLE can't do WiFi attacks" belief was wrong.
