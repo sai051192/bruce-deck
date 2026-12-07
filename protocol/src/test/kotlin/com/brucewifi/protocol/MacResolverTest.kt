@@ -24,7 +24,7 @@ class MacResolverTest {
 
     @Test
     fun randomizedMacIsFlaggedNotVendored() {
-        // B2 → low nibble bit1 set → locally-administered (phone Wi-Fi privacy MAC).
+        // AA → locally-administered first octet → randomized (phone Wi-Fi privacy) MAC.
         assertTrue(MacResolver.isLocallyAdministered("AA:BB:CC:00:00:06"))
         val d = MacResolver.resolve(host("AA:BB:CC:00:00:06"))
         assertEquals("", d.vendor)

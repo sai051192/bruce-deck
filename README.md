@@ -50,6 +50,23 @@ your phone or sitting across the room.
 | 🎭 **Demo mode** | An in-process simulator speaks the full protocol, so you can explore every screen with **no hardware at all**. |
 | 🎨 **Themeable** | Clean Compose UI with switchable themes. |
 
+## Screens
+
+> Shown in **demo mode** — no real device or network is contacted; all data is synthetic.
+
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/home.png" width="230" alt="Dashboard"><br><sub><b>Dashboard</b><br>link &amp; station status</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/targets.png" width="230" alt="Targets"><br><sub><b>Targets</b><br>networks in range</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/attacks.png" width="230" alt="Attack arsenal"><br><sub><b>Arsenal</b><br>radio-aware attacks</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/screenshots/r-hosts.png" width="230" alt="Host sweep"><br><sub><b>Recon</b><br>ARP host sweep</sub></td>
+    <td align="center"><img src="docs/screenshots/r-creds.png" width="230" alt="Harvested credentials"><br><sub><b>Loot</b><br>harvested credentials</sub></td>
+    <td align="center"><img src="docs/screenshots/mac.png" width="230" alt="MAC tools"><br><sub><b>MAC tools</b><br>identity control</sub></td>
+  </tr>
+</table>
+
 ## Demo it without hardware
 
 You don't need a device to try the app. Launch it and tap **Demo** on the
